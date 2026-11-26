@@ -1,0 +1,668 @@
+"use strict";
+/* Gestion FDC : interface. Tout est local ; l'état de référence est toujours dans la base SQLite (via l'API). */
+const $ = (s) => document.querySelector(s);
+const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const FLOORS = {
+  1: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119, 120, 122],
+  2: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 214, 215, 216, 217, 218, 219, 220, 222],
+  3: [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 314, 315, 316, 317, 318, 319, 320, 322],
+};
+const VIEWS = [
+  ["home", "Journée"], ["team", "Équipe"], ["import", "Import"], ["beds", "Étage 1 · Twin/DBL"], ["excl", "Chambres exclues"],
+  ["prep", "Préparation"], ["result", "Répartition"], ["sheets", "Feuilles & historique"],
+];
+const S = { date: localToday(), view: "home", st: null, reportSel: new Set(), reports: null, editFdc: null, selSeed: null, importInfo: null, histSel: null, bk: null, audit: null, setTab: "appearance", archives: [], arch: null, manOpen: false };
+
+function localToday() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function frDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+function floorOf(n) { return Math.floor(n / 100); }
+
+async function api(method, path, body, raw) {
+  const u = new URL(path, location.href);
+  const q = Object.fromEntries(u.searchParams);
+  const r = await window.FDC.call(method, u.pathname.replace(/^.*\/api\//, "/api/"), q, method === "POST" ? (body || {}) : {}, raw);
+  if (r.status !== 200) throw new Error((r.body && r.body.error) || "Erreur");
+  return r.body;
+}
+let toastT;
+function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), bad ? 9000 : 3500); }
+async function run(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+  catch (e) { toast(e.message, true); try { await reload(); } catch (e2) {} return null; }
+}
+
+async function reload() {
+  S.st = await api("GET", "/api/state?date=" + S.date);
+  S.reports = await api("GET", "/api/reports?date=" + S.date).catch(() => null);
+  try { S.days = (await api("GET", "/api/days")).days; } catch (e) { /* non bloquant */ }
+  try { S.archives = (await api("GET", "/api/archives")).archives; } catch (e) { /* non bloquant */ }
+  if (S.view === "sheets") try {
+    S.repHist = (await api("GET", "/api/audit")).log.filter((a) => a.action === "reports" && a.detail.startsWith(S.date + " "))
+      .map((a) => { const m = a.detail.match(/\[(.*?)\] done=(\d)/); return m ? { ts: a.ts, rooms: m[1] ? m[1].split(",").map(Number) : [], done: m[2] === "1" } : null; }).filter(Boolean);
+  } catch (e) { /* non bloquant */ }
+  render();
+}
+
+/* ------------------------------------------------------------------ navigation */
+function renderNav() {
+  const st = S.st; if (!st) return;
+  const stat = navStatus();
+  $("#nav").innerHTML = VIEWS.map(([k, l], i) => `<button data-act="go" data-v="${k}" class="${S.view === k ? "on" : ""}"><span class="n">${i + 1}</span>${h(l)}<span class="st">${stat[k] || ""}</span></button>`).join("");
+  $("#settingsbtn").classList.toggle("on", S.view === "settings");
+  $("#hotel").textContent = st.settings.hotel;
+  $("#ver").textContent = "Version " + st.settings.version + " · appli téléphone · données sur cet appareil";
+  $("#datefr").textContent = frDate(S.date);
+}
+function navStatus() {
+  const st = S.st, d = st.day, r = {};
+  r.team = d.present_today.length ? "✓" : "";
+  r.import = st.day_rooms.length ? "✓" : "";
+  r.beds = st.rooms.some((x) => x.floor === 1 && (x.bed == null || !x.bed_confirmed || x.bed_dirty)) ? "!" : "✓";
+  r.excl = Object.keys(st.exclusions).length ? String(Object.keys(st.exclusions).length) : "";
+  r.result = st.validated_plan && !st.plan ? "✓" : st.plan ? "…" : "";
+  return r;
+}
+function go(v, fromPop) { if (!fromPop && S.view !== v) { try { history.pushState({ v }, ""); } catch (e) { /* ignoré */ } } S.view = v; render(); document.getElementById("main").scrollTop = 0; }
+window.addEventListener("popstate", (e) => {
+  if (window.FDCViewer && window.FDCViewer.isOpen()) { window.FDCViewer.close(true); try { history.pushState({ v: S.view }, ""); } catch (e2) { /* ignoré */ } return; }
+  const v = (e.state && e.state.v) || "home";
+  document.body.classList.remove("navopen");
+  if (S.st) go(v, true);
+});
+
+function render() {
+  const st = S.st; if (!st) return;
+  renderNav();
+  const m = $("#main"), top = m.scrollTop;
+  m.classList.remove("vin"); if (S.lastView !== S.view) { void m.offsetWidth; m.classList.add("vin"); S.lastView = S.view; }
+  const fn = { home: vHome, team: vTeam, import: vImport, beds: vBeds, excl: vExcl, prep: vPrep, result: vResult, sheets: vSheets, settings: vSettings, archive: vArchive }[S.view] || vHome;
+  const fin = st.day.finished_at;
+  const banner = S.view === "settings" || S.view === "archive" || st.editable ? "" : fin
+    ? `<div class="msg info">✔ <b>Journée terminée et archivée</b> (${h(String(fin).replace("T", " "))}). Elle est protégée. <button class="btn sm" data-act="reopen">Rouvrir cette journée</button></div>`
+    : `<div class="msg ok">🔒 <b>Journée validée.</b> Elle est protégée : rien ne la modifie. Pour la corriger, créez une nouvelle version depuis l'écran « Répartition ».</div>`;
+  m.innerHTML = banner + fn();
+  m.scrollTop = top;
+  afterRender();
+}
+function labelCells() {
+  document.querySelectorAll("#main table").forEach((t) => {
+    const heads = [...t.querySelectorAll("thead th")].map((x) => x.textContent.replace(/\s+/g, " ").trim());
+    t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.children.length && !td.textContent.trim()) td.innerHTML = ""; if (!td.hasAttribute("data-l")) td.setAttribute("data-l", td.colSpan > 1 ? "" : (heads[i] || "")); }));
+  });
+}
+const SHORT = { home: "Journée", team: "Équipe", import: "Import", beds: "Étage 1", excl: "Exclues", prep: "Prépa.", result: "Répart.", sheets: "Feuilles" };
+function renderPbar() {
+  const i = VIEWS.findIndex((v) => v[0] === S.view), cur = $("#pcur"), st = S.st ? navStatus() : {};
+  const name = i >= 0 ? VIEWS[i][1] : S.view === "settings" ? "Paramètres" : S.view === "archive" ? "Archive" : "Menu";
+  const dots = VIEWS.map(([k], j) => `<i class="${j === i ? "cur" : st[k] === "✓" ? "ok" : st[k] === "!" ? "warn" : ""}"></i>`).join("");
+  cur.innerHTML = `<span class="dots">${dots}</span><b>${h(name)}</b><small>${i >= 0 ? `Étape ${i + 1}/${VIEWS.length} · toucher = menu` : "toucher = menu"}</small>`;
+  const pv = VIEWS[i - 1], nx = VIEWS[i + 1];
+  $("#pprev").innerHTML = pv ? `<span>‹</span><small>${SHORT[pv[0]]}</small>` : "<span>‹</span>"; $("#pnext").innerHTML = nx ? `<span>›</span><small>${SHORT[nx[0]]}</small>` : "<span>›</span>";
+  $("#pprev").disabled = i <= 0; $("#pnext").disabled = i < 0 || i >= VIEWS.length - 1;
+}
+function afterRender() {
+  labelCells(); renderPbar();
+  if (S.pop) { const q = S.pop; S.pop = null; const t = document.querySelector(`#main [data-n="${q}"]`); if (t) { const e = t.closest(".room,.chip") || t; e.classList.add("popit"); } }
+  document.querySelectorAll("#main table").forEach((t) => { if (!t.parentElement.classList.contains("tw") && !t.closest(".tw")) { const w = document.createElement("div"); w.className = "tw"; t.replaceWith(w); w.appendChild(t); } });
+  const dz = document.getElementById("drop");
+  if (dz) {
+    ["dragover", "dragenter"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("over"); }));
+    dz.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) doImport(f); });
+  }
+}
+
+/* ------------------------------------------------------------------ 1. Journée */
+function nextAction() {
+  const st = S.st, d = st.day, v = st.validated_plan;
+  const bedsBad = st.rooms.some((x) => x.floor === 1 && (x.bed == null || !x.bed_confirmed || x.bed_dirty));
+  if (d.finished_at) return { ic: "✅", t: "Journée terminée et archivée", s: "Tout est sauvegardé. Changez de date pour une nouvelle journée.", v: "sheets", l: "Voir les archives" };
+  if (!d.present_today.length) return { ic: "👥", t: "Choisir les personnes présentes", s: "Première étape de la journée.", v: "team", l: "Ouvrir l'équipe" };
+  if (!st.day_rooms.length) return { ic: "📥", t: "Importer le PDF du jour", s: "Fichier « Détails du ménage ».", v: "import", l: "Importer" };
+  if (bedsBad) return { ic: "🛏", t: "Confirmer l'étage 1 (Twin / DBL)", s: "Une configuration est à confirmer.", v: "beds", l: "Ouvrir l'étage 1" };
+  if (st.plan) return { ic: "🔎", t: "Examiner et valider la répartition", s: "Une proposition est prête.", v: "result", l: "Voir la proposition" };
+  if (v) return d.sheets_at ? { ic: "🏁", t: "Terminer la journée", s: "Feuilles ouvertes : vous pouvez archiver.", v: "result", l: "Terminer" } : { ic: "🖨", t: "Imprimer / télécharger les feuilles", s: "Répartition validée.", v: "sheets", l: "Ouvrir les feuilles" };
+  if (st.readiness.length) return { ic: "⚙", t: "Régler la préparation", s: st.readiness.length + " point(s) à régler avant de générer.", v: "prep", l: "Ouvrir la préparation" };
+  return { ic: "🎲", t: "Générer la répartition", s: "Tout est prêt.", v: "prep", l: "Ouvrir la préparation" };
+}
+function vHome() {
+  const st = S.st, d = st.day, rd = st.readiness;
+  const bedsBad = st.rooms.filter((x) => x.floor === 1 && (x.bed == null || !x.bed_confirmed || x.bed_dirty)).length;
+  const nEx = Object.keys(st.exclusions).length;
+  const plan = st.plan, val = st.validated_plan;
+  const step = (cls, ic, title, sub, view, label) => `<div class="step ${cls}"><div class="ic">${ic}</div><div class="t"><b>${title}</b><small>${sub}</small></div><button class="btn sm" data-act="go" data-v="${view}">${label}</button></div>`;
+  const na = nextAction();
+  return `<h1>${h(frDate(S.date))}</h1><p class="sub">Parcours conseillé : de haut en bas. Rien n'est enregistré définitivement sans votre validation.</p>
+  <div class="next"><div class="nic">${na.ic}</div><div class="nt"><small>PROCHAINE ÉTAPE</small><b>${h(na.t)}</b><span>${h(na.s)}</span></div><button class="btn g" data-act="go" data-v="${na.v}">${h(na.l)} ›</button></div>
+  <h2 style="margin-top:18px">Toutes les étapes</h2>
+  <div class="steps">
+   ${step(d.present_today.length ? "ok" : "", d.present_today.length ? "✓" : "1", "Équipe du jour", d.present_today.length ? `${d.present_today.length} présente(s) aujourd'hui · ${d.present_tomorrow.length} prévue(s) demain` : "Sélectionnez les femmes de chambre présentes", "team", "Ouvrir")}
+   ${step(st.day_rooms.length ? "ok" : "", st.day_rooms.length ? "✓" : "2", "Import du fichier", st.day_rooms.length ? `${st.day_rooms.length} chambres · ${h(d.import_name || "ajout manuel")}` : "Importez le PDF « Détails du ménage »", "import", "Ouvrir")}
+   ${step(bedsBad ? "warn" : "ok", bedsBad ? "!" : "✓", "Configuration Twin/DBL (1er étage)", bedsBad ? `${bedsBad} chambre(s) à confirmer ou à définir` : "Configuration confirmée", "beds", "Ouvrir")}
+   ${step("", "4", "Chambres exclues", nEx ? `${nEx} chambre(s) exclue(s)` : "Aucune chambre exclue", "excl", "Ouvrir")}
+   ${step(rd.length ? "" : "ok", rd.length ? "5" : "✓", "Préparation", rd.length ? `${rd.length} point(s) à régler avant de générer` : "Prêt à générer", "prep", "Ouvrir")}
+   ${step(val && !plan ? "ok" : "", val && !plan ? "✓" : "6", "Répartition", val && !plan ? `Validée (version ${val.version})` : plan ? "Proposition en cours (à valider)" : "Pas encore générée", "result", "Ouvrir")}
+   ${step("", "7", "Feuilles PDF & historique", "Imprimer, exporter, retrouver une ancienne journée", "sheets", "Ouvrir")}
+  </div>
+  ${st.carry_in.length ? `<div class="msg info" style="margin-top:14px">📌 <b>${st.carry_in.length} chambre(s) reportée(s) d'un jour précédent :</b> ${st.carry_in.map((c) => c.number + (c.ls ? " (LS)" : "")).join(", ")}. Elles seront retrouvées à l'import.</div>` : ""}`;
+}
+
+/* ------------------------------------------------------------------ 2. Équipe */
+function vTeam() {
+  const st = S.st, d = st.day, ed = st.editable;
+  const rows = st.fdc.map((f) => {
+    const today = d.present_today.includes(f.id), tom = d.present_tomorrow.includes(f.id);
+    const nm = S.editFdc === f.id ? `<input type="text" id="ren" value="${h(f.name)}" data-id="${f.id}" style="width:170px"> <button class="btn sm p" data-act="renOk" data-id="${f.id}">OK</button> <button class="btn sm" data-act="renNo">Annuler</button>` : `<b>${h(f.name)}</b> ${f.active ? "" : '<span class="tag warn">désactivée</span>'}`;
+    return `<tr><td>${nm}</td><td>${f.active ? `<button class="toggle ${today ? "on" : ""}" data-act="pres" data-k="today" data-id="${f.id}" ${ed ? "" : "disabled"}>${today ? "✓ Présente" : "Aujourd'hui"}</button>` : ""}</td>
+      <td>${f.active ? `<button class="toggle tom ${tom ? "on" : ""}" data-act="pres" data-k="tomorrow" data-id="${f.id}">${tom ? "✓ Prévue" : "Demain"}</button>` : ""}</td>
+      <td class="right"><button class="btn sm" data-act="renStart" data-id="${f.id}">Renommer</button> <button class="btn sm ${f.active ? "d" : ""}" data-act="actv" data-id="${f.id}" data-v="${f.active ? 0 : 1}">${f.active ? "Désactiver" : "Réactiver"}</button></td></tr>`;
+  }).join("");
+  return `<h1>Équipe</h1><p class="sub">La liste est permanente : vous ne ressaisissez jamais les noms. Cliquez sur les boutons pour indiquer qui travaille aujourd'hui et demain.</p>
+  <div class="card"><table class="team"><thead><tr><th>Nom</th><th>Aujourd'hui (${h(S.date)})</th><th>Demain</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="muted">Aucune personne. Ajoutez la première ci-dessous.</td></tr>`}</tbody></table>
+  <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div></div>
+  <p class="muted small">Désactiver une personne la retire des listes sans effacer son historique.</p>`;
+}
+
+/* ------------------------------------------------------------------ 3. Import */
+async function doImport(file, confirm) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const q = `/api/import?date=${S.date}&name=${encodeURIComponent(file.name)}${confirm ? "&confirm=1" : ""}`;
+  const r = await run(() => api("POST", q, null, buf));
+  if (!r) return;
+  if (r.needs_confirm) {
+    if (window.confirm(r.message)) return doImport(file, true);
+    return;
+  }
+  S.importInfo = r;
+  await reload();
+  toast(`${r.count} chambres détectées. Vérifiez la liste ci-dessous.`);
+}
+function issueBadges(r) {
+  return r.issues.map((i) => `<div class="small ${["inconnue", "ambigu", "doublon", "report_absent"].includes(i[0]) ? "" : "muted"}" style="color:${["inconnue", "ambigu", "doublon", "report_absent"].includes(i[0]) ? "var(--bad)" : "var(--warn)"}">⚠ ${h(i[1])}</div>`).join("");
+}
+function vImport() {
+  const st = S.st, ed = st.editable, rooms = st.day_rooms, ex = st.exclusions;
+  const cnt = { dep: 0, rec: 0, ls: 0, none: 0 };
+  rooms.forEach((r) => { if (r.cat === "DEP") cnt.dep++; else if (r.cat === "REC") cnt.rec++; else cnt.none++; if (r.ls) cnt.ls++; });
+  const info = S.importInfo;
+  const exIn = rooms.filter((r) => ex[r.number] !== undefined);
+  const present = new Set(rooms.map((r) => r.number));
+  const missing = [].concat(...Object.values(FLOORS)).filter((n) => !present.has(n));
+  const body = rooms.map((r) => {
+    const unk = r.issues.some((i) => i[0] === "inconnue");
+    const needAck = r.issues.some((i) => ["doublon", "report_absent"].includes(i[0])) && !r.ack;
+    return `<tr class="${unk || r.cat == null ? "over" : ""}"><td class="num"><b>${r.number}</b></td><td class="hp">${r.floor}</td>
+      <td class="small muted hp">${h(r.pdf_type || "—")}</td><td class="small muted hp">${h(r.pdf_status || (r.source === "manuel" ? "ajout manuel" : "report"))}</td>
+      <td><select data-change="cat" data-n="${r.number}" ${ed ? "" : "disabled"}>${r.cat == null ? '<option value="" selected>— choisir —</option>' : ""}<option value="DEP" ${r.cat === "DEP" ? "selected" : ""}>DEP</option><option value="REC" ${r.cat === "REC" ? "selected" : ""}>REC</option></select> ${r.ls ? '<span class="tag ls">LS → DEP</span>' : ""}</td>
+      <td>${issueBadges(r)}${ex[r.number] !== undefined ? '<div class="small" style="color:var(--bad)">⛔ Chambre exclue de la répartition</div>' : ""}</td>
+      <td class="right" style="white-space:nowrap">${needAck && ed ? `<button class="btn sm g" data-act="ackRoom" data-n="${r.number}">Confirmer</button> ` : ""}${ed ? `<button class="btn sm d" data-act="rmRoom" data-n="${r.number}">Supprimer</button>` : ""}</td></tr>`;
+  }).join("");
+  return `<h1>Import du fichier quotidien</h1><p class="sub">Importez le PDF « Détails du ménage ». Les mentions Twin/DBL du fichier sont <b>ignorées</b> : seule votre configuration de l'écran « Étage 1 » compte.</p>
+  ${ed ? `<div class="drop" id="drop"><p class="dd"><b>Glissez le PDF ici</b> ou</p><input type="file" id="file" accept=".pdf,application/pdf"> </div>` : ""}
+  ${info && info.warnings && info.warnings.length ? info.warnings.map((w) => `<div class="msg warn" style="margin-top:12px">${h(w)}</div>`).join("") : ""}
+  ${st.carry_in.length ? `<div class="msg info" style="margin-top:12px">📌 Reportée(s) d'un jour précédent : <b>${st.carry_in.map((c) => c.number + (c.ls ? " (LS)" : "")).join(", ")}</b>. Elles sont comptées une seule fois, même si elles figurent aussi dans le fichier du jour.${ed && st.carry_in.some((c) => !present.has(c.number)) ? ` <button class="btn sm p" data-act="applyCarry">Ajouter celles qui manquent à la liste</button>` : ""}</div>` : ""}
+  ${rooms.length ? `<h2>Chambres détectées</h2>
+  <div class="kpis"><div class="kpi"><b>${rooms.length}</b><span>chambres</span></div><div class="kpi"><b>${cnt.dep}</b><span>départs (dont ${cnt.ls} LS)</span></div><div class="kpi"><b>${cnt.rec}</b><span>recouches</span></div>${cnt.none ? `<div class="kpi" style="background:var(--badbg)"><b>${cnt.none}</b><span>à préciser</span></div>` : ""}</div>
+  ${exIn.length ? `<div class="msg warn" style="margin-top:12px">⛔ <b>Chambre(s) exclue(s) présente(s) dans le fichier :</b> ${exIn.map((r) => `${r.number} ${ex[r.number] ? '<span class="tag ok">confirmée</span>' : `<button class="btn sm g" data-act="exAck" data-n="${r.number}">Garder exclue</button> <button class="btn sm" data-act="exOff" data-n="${r.number}">Réactiver</button>`}`).join(" &nbsp;·&nbsp; ")}</div>` : ""}
+  <div class="card" style="margin-top:12px"><table class="imp"><thead><tr><th>N°</th><th>Ét.</th><th>Type (info)</th><th>Statut du fichier</th><th>Catégorie</th><th>Contrôles</th><th></th></tr></thead><tbody>${body}</tbody></table></div>` : ""}
+  ${ed ? `<div class="card"><b>Ajouter une chambre oubliée</b><div class="row" style="margin-top:8px"><select id="addn"><option value="">N° de chambre…</option>${missing.map((n) => `<option>${n}</option>`).join("")}</select>
+  <select id="addc"><option>DEP</option><option>REC</option></select><button class="btn p" data-act="addRoom">Ajouter</button></div></div>` : ""}`;
+}
+
+/* ------------------------------------------------------------------ 4. Étage 1 */
+function vBeds() {
+  const st = S.st, by = Object.fromEntries(st.rooms.map((r) => [r.number, r]));
+  const unsure = st.rooms.filter((r) => r.floor === 1 && (r.bed == null || !r.bed_confirmed)).length;
+  const dirty = st.rooms.filter((r) => r.floor === 1 && r.bed_dirty).map((r) => r.number);
+  const cell = (n, lock) => { const r = by[n]; const cls = r.bed == null ? "unk" : r.bed === "DBL" ? "dbl" : "twin"; const flag = r.floor === 1 && (r.bed == null || !r.bed_confirmed); const mod = r.floor === 1 && r.bed_dirty;
+    return `<div class="room ${cls} ${lock ? "locked" : ""}" ${lock ? "" : `data-act="bed" data-n="${n}"`} title="${lock ? "Toujours DBL" : "Cliquer pour changer"}">${n}${flag ? `<small title="${r.bed == null ? "À définir" : "À confirmer"}">!</small>` : mod ? `<small class="mod" title="Modifiée : à confirmer">✎</small>` : ""}</div>`; };
+  const f1 = st.rooms.filter((r) => r.floor === 1);
+  return `<h1>Étage 1 · configuration Twin / DBL</h1><p class="sub">Cliquez sur une chambre pour changer sa configuration. Elle est mémorisée et seule référence pour la répartition. <b>Ceci n'a rien à voir avec l'exclusion</b> (écran suivant).</p>
+  <div class="card"><div class="legend"><div class="item"><div class="room dbl">101</div><span><b>Chambre entourée = DBL</b> (lit double)</span></div><div class="item"><div class="room twin">102</div><span><b>Non entourée = Twin</b> (deux lits)</span></div><div class="item"><div class="room unk">103</div><span><b>À définir / à confirmer</b></span></div></div></div>
+  ${unsure ? `<div class="msg warn">La configuration initiale a été lue sur la photo du livre. <b>${unsure} chambre(s)</b> sont à confirmer ou à définir.${f1.some((r) => r.bed == null) ? " Une chambre « à définir » doit être choisie avant de générer." : ""}</div>` : ""}
+  ${dirty.length ? `<div class="msg warn">✎ <b>Vous avez modifié ${dirty.length} chambre(s) : ${dirty.join(", ")}.</b> Cliquez sur « Confirmer » pour enregistrer et valider ce changement.</div>` : ""}
+  ${!unsure && !dirty.length ? `<div class="msg ok">✔ <b>Configuration confirmée et enregistrée.</b> Cliquez sur une chambre pour la modifier : le bouton « Confirmer » réapparaîtra.</div>` : ""}
+  <div class="card"><h2 style="margin-top:0">1er étage — ${f1.filter((r) => r.bed === "DBL").length} DBL · ${f1.filter((r) => r.bed === "TWIN").length} Twin</h2><div class="floor">${FLOORS[1].map((n) => cell(n, false)).join("")}</div>
+  ${unsure || dirty.length ? `<div class="row" style="margin-top:14px"><button class="btn g big" data-act="bedsOk" ${f1.some((r) => r.bed == null) ? "disabled" : ""}>✔ ${dirty.length && !unsure ? `Confirmer mes ${dirty.length} modification(s)` : "Tout confirmer tel quel"}</button></div>` : ""}</div>
+  <div class="card"><h2 style="margin-top:0">2ᵉ étage — toutes DBL (verrouillé)</h2><div class="floor">${FLOORS[2].map((n) => cell(n, true)).join("")}</div></div>
+  <div class="card"><h2 style="margin-top:0">3ᵉ étage — toutes DBL (verrouillé)</h2><div class="floor">${FLOORS[3].map((n) => cell(n, true)).join("")}</div></div>`;
+}
+
+/* ------------------------------------------------------------------ 5. Exclusions */
+function vExcl() {
+  const st = S.st, ex = st.exclusions, inFile = new Set(st.day_rooms.map((r) => r.number)), ed = st.editable;
+  const cell = (n) => `<div class="room ${ex[n] !== undefined ? "ex" : ""} ${inFile.has(n) ? "inf" : ""}" ${ed ? `data-act="excl" data-n="${n}"` : ""}>${n}</div>`;
+  const list = Object.keys(ex).map(Number).sort((a, b) => a - b);
+  return `<h1>Chambres exclues de la répartition</h1><p class="sub">Toutes les chambres sont attribuables par défaut. Cliquez pour exclure (travaux, indisponible, à ne pas nettoyer…) ou réactiver. <b>Indépendant du Twin/DBL.</b> Les exclusions du jour précédent sont reprises comme point de départ : vérifiez-les.</p>
+  ${[1, 2, 3].map((f) => `<div class="card"><h2 style="margin-top:0">${f === 1 ? "1er" : f + "ᵉ"} étage</h2><div class="floor">${FLOORS[f].map(cell).join("")}</div></div>`).join("")}
+  <div class="card"><b>Liste des chambres exclues (${list.length})</b><div class="chips" style="margin-top:8px">${list.length ? list.map((n) => `<span class="tag bad">${n}${inFile.has(n) ? " · dans le fichier" : ""}</span>`).join("") : '<span class="muted">Aucune</span>'}</div>
+  <p class="muted small">Une chambre exclue n'est jamais attribuée, jamais comptée dans la charge. Un point bleu = la chambre figure dans le PDF importé.</p></div>`;
+}
+
+/* ------------------------------------------------------------------ 6. Préparation */
+function counts() {
+  const st = S.st, ex = st.exclusions, beds = Object.fromEntries(st.rooms.map((r) => [r.number, r.bed]));
+  const rooms = st.day_rooms.filter((r) => ex[r.number] === undefined);
+  return { n: rooms.length, dep: rooms.filter((r) => r.cat === "DEP").length, rec: rooms.filter((r) => r.cat === "REC").length,
+    tw: rooms.filter((r) => beds[r.number] === "TWIN").length, db: rooms.filter((r) => beds[r.number] === "DBL").length, rooms, excl: Object.keys(ex).length };
+}
+function vPrep() {
+  const st = S.st, d = st.day, c = counts(), ed = st.editable, names = Object.fromEntries(st.fdc.map((f) => [f.id, f.name]));
+  const present = d.present_today, rep = S.reports, done = !!d.report_done;
+  const cands = rep ? rep.candidates : [];
+  const sel = done ? new Set(d.report_sel || []) : S.reportSel;
+  const validSel = [...sel].filter((n) => cands.some((x) => x.number === n));
+  const rd = st.readiness;
+  const tomN = (d.tomorrow_rooms ?? "");
+  const afterReport = (tomN === "" ? null : Number(tomN) + validSel.length);
+  const nSel = validSel.length;
+  const fresh = S.fresh ? " fresh" : ""; S.fresh = false;
+  const pickBox = done ? `<div class="card pick${fresh}"><div class="row"><div style="font-size:28px">✅</div><div style="flex:1 1 220px"><b>Choix pris en compte : ${nSel ? nSel + " chambre(s) reportée(s) au lendemain" : "aucun report (tout est fait aujourd'hui)"}</b>
+      ${nSel ? `<div class="chips" style="margin-top:6px">${validSel.sort((a, b) => a - b).map((n) => { const x = cands.find((c) => c.number === n); return `<span class="chip dep">${n}${x && x.ls ? "<i>LS</i>" : ""}</span>`; }).join("")}</div>` : ""}
+      ${afterReport != null ? `<div class="small muted" style="margin-top:6px">Demain : ${tomN} prévues + ${nSel} reportées = <b>${afterReport}</b> chambres (estimation).</div>` : ""}</div>
+      ${ed ? `<div class="row"><button class="btn" data-act="repReset">✎ Changer mon choix</button></div>` : ""}</div></div>` : "";
+  const chips = cands.length ? cands.map((x) => `<label class="chip dep"><input type="checkbox" data-change="repsel" data-n="${x.number}" ${sel.has(x.number) ? "checked" : ""} ${ed && !done ? "" : "disabled"}> ${x.number} ${x.ls ? '<span class="tag ls">LS</span>' : ""}</label>`).join("") : '<span class="muted">Aucun départ importé.</span>';
+  const manual = `<div class="card"><div class="sh"><span class="stepno">1</span><b>Je choisis moi-même les chambres à reporter</b></div>
+    <p class="small muted" style="margin:0 0 10px">Cochez les départs (et LS) que vous voulez laisser à demain, puis cliquez sur « Confirmer ». Jamais une recouche.</p>
+    <div class="chips big">${chips}</div>
+    <div class="row" style="margin-top:12px"><span><b>${S.reportSel.size}</b> chambre(s) cochée(s)${afterReport != null ? ` → demain : ${tomN} + ${nSel} = <b>${afterReport}</b> (estimation)` : ""}</span>${ed ? `<span class="right"></span>${S.reportSel.size ? `<button class="btn" data-act="repNone">Tout décocher</button>` : ""}<button class="btn p" data-act="repConfirm">✔ Confirmer mon choix${S.reportSel.size ? "" : " (aucun report)"}</button>` : ""}</span></div></div>`;
+  let scen = "";
+  if (rep && rep.scenarios) {
+    const rc = rep.recommended ?? 0, shown = S.allScen ? rep.scenarios : rep.scenarios.filter((x) => x.reported === 0 || Math.abs(x.reported - rc) <= 3);
+    scen = `<table class="pickt"><thead><tr><th class="c">Reportées</th><th class="c">Aujourd'hui<br>chambres</th><th class="c">Moy./FDC<br>auj.</th><th class="c">Demain<br>chambres</th><th class="c">Moy./FDC demain<br>(+ marge ${rep.margin})</th><th></th></tr></thead><tbody>${shown.map((s) => `<tr class="${s.reported === rep.recommended ? "sugg" : ""}" ${ed ? `data-act="pickScen" data-r="${s.reported}" tabindex="0" role="button" title="Choisir ${s.reported} report(s)"` : ""}><td class="c"><b>${s.reported}</b> ${s.reported === rep.recommended ? '<span class="tag ok">suggéré</span>' : ""}</td><td class="c num">${s.today_rooms}</td><td class="c num ${!s.fits_strict_today ? "over" : ""}">${s.today_avg}</td><td class="c num">${s.tomorrow_rooms}</td><td class="c num ${s.tomorrow_over_cap ? "over" : ""}">${s.tomorrow_avg_margin}</td><td class="right">${ed ? `<button class="btn sm p" data-act="pickScen" data-r="${s.reported}">Choisir ${s.reported}</button>` : ""}</td></tr>`).join("")}</tbody></table>
+    ${rep.scenarios.length > shown.length || S.allScen ? `<div class="row" style="margin-top:8px"><button class="btn sm" data-act="toggleScen">${S.allScen ? "Réduire la liste" : `Voir toutes les lignes (${rep.scenarios.length})`}</button><span class="small muted">${S.allScen ? "" : "Seules les valeurs proches de la suggestion sont affichées."}</span></div>` : ""}
+    ${rep.min_required_strict ? `<div class="msg warn" style="margin-top:8px">Mode strict : au moins <b>${rep.min_required_strict}</b> chambre(s) ne peuvent pas être faites aujourd'hui sans dépasser la limite.</div>` : ""}<p class="small muted">${h(rep.note)}</p>`;
+  } else scen = `<p class="small muted" style="margin:0">${rep ? h(rep.note || "") : ""} Indiquez les chambres estimées demain (ci-dessus) pour obtenir des propositions.</p>`;
+  const propose = `<div class="card"><div class="sh"><span class="stepno">2</span><b>Ou je prends une proposition de l'application</b></div>
+    <p class="small" style="margin:0 0 8px">👆 <b>Cliquez sur la ligne de votre choix</b> : elle est enregistrée. La ligne « suggéré » est le meilleur équilibre aujourd'hui / demain.</p>${scen}</div>`;
+  const repCard = done ? pickBox : manual + propose;
+  return `<h1>Préparation de la répartition</h1><p class="sub">Vérifiez tout, puis cliquez sur « Générer ». Vous pourrez examiner et modifier le résultat avant de valider.</p>
+  <h2>Aujourd'hui · ${h(frDate(S.date))}</h2><div class="card"><div class="kpis">
+   <div class="kpi"><b>${c.n}</b><span>chambres à répartir</span></div><div class="kpi"><b>${c.dep}</b><span>départs</span></div><div class="kpi"><b>${c.rec}</b><span>recouches</span></div>
+   <div class="kpi"><b>${c.tw}</b><span>Twin</span></div><div class="kpi"><b>${c.db}</b><span>Double</span></div><div class="kpi"><b>${c.excl}</b><span>exclues</span></div><div class="kpi"><b>${present.length}</b><span>FDC présentes</span></div></div>
+   <p class="small muted" style="margin:10px 0 0">Fichier : ${h(d.import_name || "—")} · ${present.map((i) => h(names[i])).join(", ") || "aucune FDC sélectionnée"}</p></div>
+  <h2>Options</h2><div class="card">
+   <div class="row"><b>Limite de ${st.settings.cap} unités :</b>
+    <label><input type="radio" name="mode" value="1" data-change="strict" ${d.strict ? "checked" : ""} ${ed ? "" : "disabled"}> <b>Strict</b> (jamais au-delà)</label>
+    <label><input type="radio" name="mode" value="0" data-change="strict" ${!d.strict ? "checked" : ""} ${ed ? "" : "disabled"}> <b>Flexible</b> (dépassement signalé)</label></div>
+   <div class="sep"></div>
+   <div class="row"><label><input type="checkbox" data-change="pcon" ${d.pc_on ? "checked" : ""} ${ed ? "" : "disabled"}> <b>PC aujourd'hui</b> (= ${st.settings.pc_units} unités de charge, affiché « + PC »)</label>
+    ${d.pc_on ? `<label class="right">Réalisé par : <select data-change="pcfdc" ${ed ? "" : "disabled"}><option value="">Laisser l'application proposer</option>${present.map((i) => `<option value="${i}" ${d.pc_fdc === i ? "selected" : ""}>${h(names[i])}</option>`).join("")}</select></label>` : ""}</div>
+   ${d.pc_on ? `<div class="row" style="margin-top:8px">${st.settings.pc_tasks.map((t) => `<label><input type="checkbox" data-change="pctask" data-t="${h(t)}" ${d.pc_tasks.includes(t) ? "checked" : ""} ${ed ? "" : "disabled"}> ${h(t)}</label>`).join("")}</div>` : ""}
+  </div>
+  <h2>Demain (estimation, facultatif)</h2><div class="card">
+   <div class="row"><label>FDC prévues demain : <b>${d.present_tomorrow.length}</b></label> <button class="btn sm" data-act="go" data-v="team">modifier</button>
+    <label class="right">Chambres estimées demain : <input type="number" min="0" max="60" id="fc" value="${tomN}" style="width:80px" data-change="forecast"></label></div>
+   <p class="small muted" style="margin:8px 0 0">${S.st.forecast_from_yesterday != null ? `Prévu hier pour aujourd'hui : ${S.st.forecast_from_yesterday} chambres. ` : ""}Ce nombre n'est qu'une estimation : il aide à décider des reports, il ne modifie <b>jamais</b> une répartition existante.</p>
+  </div>
+  <h2>Reports au lendemain ${done ? '<span class="tag ok">choix pris en compte</span>' : '<span class="tag warn">à choisir</span>'}</h2>${repCard}
+  <h2>Vérifications obligatoires</h2><div class="card">
+   <label class="row"><input type="checkbox" data-change="bedchk" ${d.bed_checked ? "checked" : ""} ${ed ? "" : "disabled"}> <span><b>Configurations Twin/DBL vérifiées</b> <button class="btn sm" data-act="go" data-v="beds">voir l'étage 1</button></span></label>
+   <label class="row" style="margin-top:8px"><input type="checkbox" data-change="exchk" ${d.excl_checked ? "checked" : ""} ${ed ? "" : "disabled"}> <span><b>Chambres exclues vérifiées</b> (${c.excl}) <button class="btn sm" data-act="go" data-v="excl">voir les exclusions</button></span></label></div>
+  ${rd.length ? `<div class="msg bad"><b>Avant de générer :</b><ul>${rd.map((p) => `<li>${h(p.msg)}</li>`).join("")}</ul></div>` : `<div class="msg ok">Tout est prêt.</div>`}
+  ${ed ? `<div class="stickbar"><button class="btn g big" data-act="generate" ${rd.length ? "disabled" : ""}>GÉNÉRER LA RÉPARTITION</button></div>` : ""}`;
+}
+
+/* ------------------------------------------------------------------ 7. Répartition */
+function statRow(st, f, name, plan, over) {
+  const s = plan.stats[f];
+  return `<tr class="${over ? "over" : ""}"><td><b>${h(name)}</b></td><td class="c num"><b>${s.rooms}</b></td><td class="c num hp">${s.twin}</td><td class="c num hp">${s.dbl}</td><td class="c num hp">${s.dep}</td><td class="c num hp">${s.rec}</td><td class="c">${s.pc ? '<span class="tag bad">PC +3</span>' : "—"}</td><td class="c num"><b>${s.units}</b></td><td class="c small">${s.floors.join(" · ")}</td></tr>`;
+}
+function vResult() {
+  const st = S.st, plan = st.plan, val = st.validated_plan, ed = st.editable;
+  const p = plan || val;
+  if (!p) return `<h1>Répartition</h1><div class="card"><p>Aucune répartition pour cette journée.</p><button class="btn p" data-act="go" data-v="prep">Aller à la préparation</button></div>`;
+  const isProp = p.status === "proposal", names = p.fdc_names, cap = p.opts.cap;
+  const tot = { rooms: 0, tw: 0, db: 0, dep: 0, rec: 0, u: 0 };
+  p.fdc_ids.forEach((f) => { const s = p.stats[f]; tot.rooms += s.rooms; tot.tw += s.twin; tot.db += s.dbl; tot.dep += s.dep; tot.rec += s.rec; tot.u += s.units; });
+  const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
+  const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
+  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span><span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span>
+    <label class="right small">Passe n° <input type="text" style="width:60px" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
+    <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
+    ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "tâches non précisées"}</p>` : ""}</div>`).join("");
+  const projTom = p.forecast.rooms != null ? `<div class="card"><b>Demain (estimation, non contraignante)</b><p style="margin:6px 0 0">${p.forecast.rooms} prévues + ${p.reported.length} reportée(s) = <b>${p.forecast.rooms + p.reported.length}</b> chambres pour ${p.forecast.fdc.length} FDC${p.forecast.fdc.length ? ` (≈ ${((p.forecast.rooms + p.reported.length) / p.forecast.fdc.length).toFixed(1)} chambres par personne)` : ""}.</p></div>` : (p.reported.length ? `<div class="card"><b>Demain :</b> ${p.reported.length} chambre(s) reportée(s) s'ajouteront au travail prévu.</div>` : "");
+  return `<h1>Répartition ${isProp ? "· proposition" : "· validée"} <span class="tag ${isProp ? "warn" : "ok"}">version ${p.version}</span></h1>
+  <p class="sub">${isProp ? "Examinez, déplacez des chambres (clic sur un numéro) puis validez. Rien n'est définitif avant la validation." : "Répartition validée le " + h(p.validated_at || "") + ". Elle est figée."}</p>
+  ${p.errors.length ? `<div class="msg bad"><b>À corriger avant validation :</b><ul>${p.errors.map((e) => `<li>${h(e)}</li>`).join("")}</ul></div>` : ""}
+  ${p.warnings.length ? `<div class="msg warn"><b>Avertissements :</b><ul>${p.warnings.map((e) => `<li>${h(e)}</li>`).join("")}</ul></div>` : ""}
+  <div class="card"><table><thead><tr><th>FDC</th><th class="c">Chambres</th><th class="c">Twin</th><th class="c">DBL</th><th class="c">Départs</th><th class="c">Recouches</th><th class="c">PC</th><th class="c">Charge équiv.</th><th class="c">Étages</th></tr></thead><tbody>${rows}
+   <tr style="background:var(--soft)"><td><b>Total</b></td><td class="c num"><b>${tot.rooms}</b></td><td class="c num hp">${tot.tw}</td><td class="c num hp">${tot.db}</td><td class="c num hp">${tot.dep}</td><td class="c num hp">${tot.rec}</td><td></td><td class="c num"><b>${tot.u}</b></td><td></td></tr></tbody></table>
+   <p class="small muted" style="margin:8px 0 0">Une Twin = 1 chambre. Le PC compte ${S.st.settings.pc_units} unités de charge (jamais affiché comme des chambres sur la feuille). Limite : ${cap} unités (${p.opts.strict ? "strict" : "flexible"}).</p></div>
+  ${p.unassigned.length ? `<div class="msg bad"><b>Chambres non attribuées (${p.unassigned.length}) :</b> <div class="chips" style="margin-top:6px">${p.unassigned.map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}" ${isProp ? `data-act="unMenu" data-n="${n}"` : ""}>${n}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div><p class="small" style="margin:6px 0 0">Cliquez sur un numéro : reporter au lendemain, ou attribuer à quelqu'un.</p></div>` : ""}
+  ${p.opts.pc_on && isProp ? `<div class="card row"><b>PC réalisé par :</b> <select data-change="planpc">${p.fdc_ids.map((f) => `<option value="${f}" ${p.pc_fdc === f ? "selected" : ""}>${h(names[f])}</option>`).join("")}</select><span class="small muted">Le recalcul des charges est immédiat.</span></div>` : ""}
+  <h2>Détail par femme de chambre</h2>${lists}
+  <h2>Chambres reportées au lendemain (${p.reported.length})</h2>
+  <div class="card">${p.reported.length ? `<div class="chips">${p.reported.map((n) => `<span class="chip dep" ${isProp ? `data-act="repMenu" data-n="${n}"` : ""}>${n} ${p.ls[n] ? '<i>LS</i>' : ""} <small class="muted">${p.beds[n]}</small></span>`).join("")}</div>` : '<span class="muted">Aucune</span>'}${p.excluded.length ? `<div class="sep"></div><span class="small muted">Exclues (non comptées) : ${p.excluded.join(", ")}</span>` : ""}</div>
+  ${projTom}
+  <div class="actions">
+   ${isProp ? `<div class="row"><button class="btn" data-act="rebalance">⚖ Rééquilibrer (garde mes déplacements)</button><button class="btn" data-act="regen">🎲 Nouveau tirage (efface mes déplacements)</button><button class="btn d" data-act="discard">Abandonner cette proposition</button></div><div class="stickbar"><button class="btn g big" data-act="validate" ${p.errors.length ? "disabled" : ""}>VALIDER LA RÉPARTITION</button></div>` :
+   `<div class="row"><a class="btn p" target="_blank" href="/api/pdf?id=${p.id}&fdc=all">🖨 Imprimer / voir toutes les feuilles (PDF)</a><a class="btn" href="/api/pdf?id=${p.id}&fdc=all&dl=1">⬇ Télécharger le PDF</a>${S.st.day.finished_at ? "" : `<button class="btn" data-act="newVersion">✎ Modifier (nouvelle version)</button>`}</div>${S.st.day.finished_at ? "" : `<div class="stickbar"><button class="btn g big" data-act="finish">✔ TERMINER LA JOURNÉE</button></div>`}`}</div>`;
+}
+
+/* ------------------------------------------------------------------ 8. Feuilles & historique */
+function vSheets() {
+  const st = S.st, v = st.validated_plan;
+  const days = S.days || [];
+  const cur = v ? `<div class="card"><h2 style="margin-top:0">Journée du ${h(frDate(S.date))} · version ${v.version} validée</h2>
+   <div class="row"><a class="btn p" target="_blank" href="/api/pdf?id=${v.id}&fdc=all">🖨 Toutes les feuilles</a><a class="btn" href="/api/pdf?id=${v.id}&fdc=all&dl=1">⬇ PDF (toutes)</a>${st.day.sheets_at ? '<span class="tag ok">feuilles ouvertes ✓</span>' : '<span class="tag warn">feuilles pas encore ouvertes</span>'}</div>
+   <div class="sep"></div><div class="row">${v.fdc_ids.map((f) => `<a class="btn sm" target="_blank" href="/api/pdf?id=${v.id}&fdc=${f}">${h(v.fdc_names[f])}</a><a class="btn sm" href="/api/pdf?id=${v.id}&fdc=${f}&dl=1" title="Télécharger">⬇</a>`).join(" ")}</div>
+   ${st.day.finished_at ? `<div class="msg info" style="margin-top:12px">✔ Journée terminée et archivée.</div>` : `<div class="sep"></div><div class="row"><span class="small muted" style="flex:1 1 240px">Quand vous avez imprimé ou téléchargé les feuilles, cliquez sur « Terminer » : la journée est archivée et vous repartez de zéro.</span><div class="stickbar"><button class="btn g big" data-act="finish">✔ TERMINER LA JOURNÉE</button></div></div>`}</div>` :
+   `<div class="msg info">Les feuilles sont disponibles une fois la répartition <b>validée</b>.${st.plan ? ` <a href="#" data-act="go" data-v="result">Aller valider</a>` : ""}</div>`;
+  return `<h1>Feuilles & historique</h1><p class="sub">Feuilles A4 portrait. Touchez « Imprimer » dans l'aperçu (imprimante Wi‑Fi ou « Enregistrer au format PDF »), « Enregistrer » pour garder le PDF, ou « Partager » pour l'envoyer.</p>${cur}
+  <h2>🕘 Historique des choix de reports · ${h(S.date)}</h2><div class="card"><p class="small muted" style="margin-top:0">Chaque fois que vous confirmez un choix de reports, il est enregistré ici. « Recharger » le remet en place (si la journée n'est pas validée).</p>
+  ${(S.repHist || []).length ? `<table><thead><tr><th>Heure</th><th>Choix</th><th></th></tr></thead><tbody>${S.repHist.map((x, i) => `<tr><td class="small">${h(x.ts.replace("T", " ").slice(0, 19))}</td><td>${x.rooms.length ? x.rooms.map((n) => `<span class="chip dep">${n}</span>`).join(" ") : '<span class="muted">aucun report</span>'}${x.done ? "" : ' <span class="tag warn">annulé</span>'}</td><td class="right">${x.done && S.st.editable ? `<button class="btn sm" data-act="repLoad" data-i="${i}">Recharger ce choix</button>` : ""}</td></tr>`).join("")}</tbody></table>` : '<span class="muted">Aucun choix enregistré pour cette journée.</span>'}</div>
+  <h2>📦 Journées terminées (archives)</h2><div class="card"><p class="small muted" style="margin-top:0">Chaque journée terminée est sauvegardée telle quelle : répartition, équipe, exclusions, reports. Cliquez pour la revoir.</p>
+  <table><thead><tr><th>Date</th><th class="c">FDC</th><th class="c">Chambres</th><th class="c">Reportées</th><th class="c">Feuilles</th><th></th></tr></thead><tbody>
+  ${S.archives.map((a) => `<tr><td><b>${h(a.date)}</b><div class="small muted">terminée ${h(String(a.created).replace("T", " ").slice(0, 16))}</div></td><td class="c">${a.fdc}</td><td class="c">${a.rooms}</td><td class="c">${a.reported}</td><td class="c">${a.sheets_opened ? "✓" : "—"}</td><td class="right"><button class="btn sm p" data-act="viewArch" data-id="${a.id}">Revoir</button>${a.plan_id ? ` <a class="btn sm" target="_blank" href="/api/pdf?id=${a.plan_id}&fdc=all">PDF</a>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Aucune journée terminée pour l\'instant.</td></tr>'}</tbody></table></div>
+  <h2>Anciennes journées</h2><div class="card"><table><thead><tr><th>Date</th><th>Chambres</th><th>État</th><th></th></tr></thead><tbody>
+  ${days.map((d) => `<tr><td><b>${h(d.date)}</b></td><td>${d.rooms}</td><td>${d.validated ? `<span class="tag ok">validée v${d.version}</span>` : d.proposal ? '<span class="tag warn">proposition</span>' : '<span class="tag">brouillon</span>'}</td>
+   <td class="right">${d.plan_id ? `<button class="btn sm" data-act="openDay" data-d="${d.date}">Consulter</button>` : `<button class="btn sm" data-act="openDay" data-d="${d.date}">Ouvrir</button>`}${d.validated ? ` <a class="btn sm" target="_blank" href="/api/pdf?id=${d.plan_id}&fdc=all">PDF</a>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Aucune journée enregistrée.</td></tr>'}</tbody></table></div>`;
+}
+
+/* ------------------------------------------------------------------ Paramètres (zone séparée) */
+const PREF_DEF = { theme: "auto", layout: "auto", text: "m", room: "m", density: "normal", motion: "on", speed: "normal", a_page: "on", a_hover: "on", a_press: "on", a_pop: "on", a_dialog: "on", a_collapse: "on", tips: "on", contrast: "normal", touch: "off" };
+function prefs() { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem("fdc-prefs") || "{}")); } catch (e) { return Object.assign({}, PREF_DEF); } }
+function setPref(k, v) { const p = prefs(); p[k] = v; try { localStorage.setItem("fdc-prefs", JSON.stringify(p)); } catch (e) { /* non mémorisé */ } applyPrefs(); }
+function applyPrefs() {
+  const p = prefs(), de = document.documentElement, b = document.body;
+  p.theme === "auto" ? de.removeAttribute("data-theme") : de.setAttribute("data-theme", p.theme);
+  de.dataset.text = p.text; de.dataset.room = p.room; de.dataset.density = p.density; de.dataset.motion = p.motion; de.dataset.speed = p.speed; de.dataset.tips = p.tips; de.dataset.contrast = p.contrast; de.dataset.touch = p.touch;
+  ["page", "hover", "press", "pop", "dialog", "collapse"].forEach((k) => de.setAttribute("data-a-" + k, p["a_" + k]));
+  const w = window.innerWidth;
+  const mob = p.layout === "mobile", pc = p.layout === "pc";
+  b.classList.toggle("l-tablet", mob || (!pc && w <= 980));
+  b.classList.toggle("l-phone", mob || (!pc && w <= 640));
+  b.classList.toggle("l-forced", mob && w > 560);
+  const x = THEMES.find((q) => q[0] === p.theme); const tb = document.getElementById("theme"); if (tb && x) tb.innerHTML = `<span>${x[1]}</span> ${x[2]}`;
+}
+function seg(k, opts) { const cur = prefs()[k]; return `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-act="pref" data-k="${k}" data-v="${v}" class="${cur === v ? "on" : ""}">${l}</button>`).join("")}</div>`; }
+function vSettings() {
+  const s = S.st.settings, bk = S.bk || [], au = S.audit || [];
+  const tabs = [["appearance", "🎨 Apparence"], ["anim", "✨ Animations"], ["rules", "📐 Règles"], ["backups", "💾 Sauvegardes"], ["data", "🗄 Données"], ["journal", "📜 Journal"]];
+  let body = "";
+  if (S.setTab === "appearance") body = `<div class="card">
+    <div class="opt"><div class="lab"><b>Thème</b><span>Auto suit le thème du téléphone.</span></div>${seg("theme", [["auto", "🌓 Auto"], ["light", "☀️ Clair"], ["dark", "🌙 Sombre"]])}</div>
+    <div class="opt"><div class="lab"><b>Affichage</b><span>« Automatique » s'adapte à la taille de la fenêtre. « Ordinateur » force la grande mise en page, « Mobile » force la petite (menu ☰, colonne étroite).</span></div>${seg("layout", [["auto", "↔ Automatique"], ["pc", "🖥 Ordinateur"], ["mobile", "📱 Mobile"]])}</div>
+    <div class="opt"><div class="lab"><b>Taille du texte</b></div>${seg("text", [["s", "Petit"], ["m", "Normal"], ["l", "Grand"]])}</div>
+    <div class="opt"><div class="lab"><b>Taille des numéros de chambre</b><span>Les pastilles sur lesquelles vous cliquez.</span></div>${seg("room", [["s", "Petites"], ["m", "Moyennes"], ["l", "Grandes"]])}</div>
+    <div class="opt"><div class="lab"><b>Densité</b><span>« Compact » réduit les espaces pour voir plus de lignes.</span></div>${seg("density", [["normal", "Confortable"], ["compact", "Compact"]])}</div>
+    <div class="opt"><div class="lab"><b>Aides sous les titres</b><span>Les phrases d'explication en gris.</span></div>${seg("tips", [["on", "Afficher"], ["off", "Masquer"]])}</div>
+    <div class="opt"><div class="lab"><b>Contraste</b><span>« Renforcé » : bordures et textes gris plus marqués.</span></div>${seg("contrast", [["normal", "Normal"], ["high", "Renforcé"]])}</div>
+    <div class="opt"><div class="lab"><b>Boutons tactiles</b><span>Boutons plus hauts, faciles à toucher sur tablette / téléphone.</span></div>${seg("touch", [["off", "Normaux"], ["on", "Grands"]])}</div>
+    <p class="small muted" style="margin:10px 0 0">Ces choix sont propres à ce téléphone et s'appliquent immédiatement.</p></div>`;
+  else if (S.setTab === "anim") body = `<div class="card">
+    <div class="opt"><div class="lab"><b>Toutes les animations</b><span>Interrupteur général : « Désactivées » coupe tout ci-dessous.</span></div>${seg("motion", [["on", "✨ Activées"], ["off", "Désactivées"]])}</div>
+    <div class="opt"><div class="lab"><b>Vitesse</b></div>${seg("speed", [["fast", "Rapide"], ["normal", "Normale"], ["slow", "Lente"]])}</div>
+    ${[["a_page", "Changement d'écran", "Le nouvel écran apparaît en glissant doucement."], ["a_hover", "Survol", "Cartes, boutons, menu et numéros se soulèvent sous la souris."], ["a_press", "Appui sur un bouton", "Petit effet d'enfoncement quand vous cliquez."], ["a_pop", "Sélection d'un numéro / message", "Le numéro cliqué « pulse » ; les messages glissent en bas."], ["a_dialog", "Fenêtres de confirmation", "Elles s'ouvrent avec un léger zoom."], ["a_collapse", "Choix des reports pris en compte", "L'encadré vert descend avec un effet de halo."]].map(([k, t, d]) => `<div class="opt"><div class="lab"><b>${t}</b><span>${d}</span></div>${seg(k, [["on", "Oui"], ["off", "Non"]])}</div>`).join("")}
+    <div class="opt"><div class="lab"><b>Essayer</b><span>Pour voir l'effet des réglages.</span></div><div class="row"><div class="room dbl" data-act="demoPop" style="cursor:pointer">101</div><button class="btn" data-act="demoToast">Afficher un message</button><button class="btn" data-act="demoDlg">Ouvrir une fenêtre</button></div></div></div>`;
+  else if (S.setTab === "rules") body = `<div class="card"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+   <label>Limite d'unités par FDC<br><input type="number" id="s_cap" value="${s.cap}" min="5" max="30"></label>
+   <label>Marge de sécurité demain (%)<br><input type="number" id="s_mp" value="${s.margin_pct}" min="0" max="100"></label>
+   <label>Marge minimale (chambres)<br><input type="number" id="s_mm" value="${s.margin_min}" min="0"></label>
+   <label>Numéro de passe<br><select id="s_pm"><option value="manual" ${s.passe_mode === "manual" ? "selected" : ""}>À écrire à la main (vide)</option><option value="sequence" ${s.passe_mode === "sequence" ? "selected" : ""}>Numéroté 1, 2, 3… automatiquement</option></select></label>
+   <label>Mode par défaut d'une nouvelle journée<br><select id="s_ds"><option value="1" ${s.default_strict ? "selected" : ""}>Strict (jamais au-delà de la limite)</option><option value="0" ${!s.default_strict ? "selected" : ""}>Flexible (dépassement signalé)</option></select></label>
+   <label>Nom de l'hôtel (en-tête des feuilles)<br><input type="text" id="s_h" value="${h(s.hotel)}" style="width:100%"></label></div>
+   <p class="small muted">Poids des chambres : toutes les chambres valent 1 unité (DBL, Twin, HAN, DSCZ). PC = ${s.pc_units} unités (règle fixe).</p>
+   <label>Tâches du PC (une par ligne)<br><textarea id="s_pc">${h(s.pc_tasks.join("\n"))}</textarea></label>
+   <div style="margin-top:10px"><button class="btn p" data-act="saveRules">Enregistrer les règles</button></div></div>`;
+  else if (S.setTab === "backups") body = `<div class="card"><div class="opt"><div class="lab"><b>Sauvegarde automatique à l'ouverture</b><span>En plus de celle faite à chaque validation et à chaque « Terminer ».</span></div>${`<label><input type="checkbox" id="s_bs" ${s.backup_on_start ? "checked" : ""} data-change="bkopt"> Activée</label>`}</div>
+   <div class="opt"><div class="lab"><b>Sauvegardes automatiques conservées</b><span>Les plus anciennes sont supprimées au-delà.</span></div><input type="number" id="s_kb" min="5" max="500" value="${s.keep_backups}" style="width:90px" data-change="bkopt"></div>
+   <p class="small muted">Les sauvegardes sont gardées dans la mémoire de l'application, sur ce téléphone. Pour une protection en plus (téléphone perdu, application désinstallée), <b>exportez un fichier</b> et gardez-le dans Drive, par e-mail ou sur un ordinateur.</p>
+   <div class="row"><button class="btn p" data-act="backup">Sauvegarder maintenant</button><button class="btn" data-act="loadBk">Afficher la liste</button></div>
+   <div class="row" style="margin-top:8px"><button class="btn" data-act="exportAll">⬇ Exporter toutes les données (fichier)</button><label class="btn" style="cursor:pointer">⬆ Importer un fichier exporté<input type="file" id="bkfile" accept=".json,application/json" hidden></label></div>
+   ${bk.length ? `<table style="margin-top:10px"><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th></th></tr></thead><tbody>${bk.map((b) => `<tr><td class="small">${h(b.name)}</td><td>${h(b.mtime.replace("T", " "))}</td><td>${Math.round(b.size / 1024)} Ko</td><td><button class="btn sm d" data-act="restore" data-n="${h(b.name)}">Restaurer</button></td></tr>`).join("")}</tbody></table>` : ""}</div>`;
+  else if (S.setTab === "data") body = `<div class="card"><h2 style="margin-top:0">Où sont mes données ?</h2><p class="small" style="margin:0">Dans la mémoire de ce téléphone (application installée). Rien n'est envoyé sur Internet ; l'application marche sans réseau.</p><p class="small muted">Journées terminées archivées : ${S.archives.length} · Version ${h(s.version)} (téléphone) · Protection contre l'effacement automatique : ${window.FDC.app.persistent ? "activée ✓" : "non confirmée (pensez à exporter un fichier de temps en temps)"}</p>${window.__installEvt ? '<div class="row" style="margin-top:8px"><button class="btn p" data-act="installApp">📲 Installer l\'application sur l\'écran d\'accueil</button></div>' : ""}</div>
+   <div class="card danger"><h2 style="margin-top:0">⚠ Zone dangereuse : vider la base de données</h2><p class="small">Pour repartir d'une application propre. Une sauvegarde de sécurité est faite juste avant (sauf si vous demandez de tout effacer).</p>
+   <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="rscope" value="days" checked> <span><b>Effacer les journées</b> : imports, répartitions, archives, reports. <span class="muted">On garde l'équipe, la configuration Twin/DBL et les paramètres.</span></span></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="rscope" value="all"> <span><b>Tout effacer</b> : y compris l'équipe, la configuration Twin/DBL, les paramètres et le journal.</span></label>
+   <label style="display:flex;gap:8px;align-items:center;margin:10px 0 12px"><input type="checkbox" id="r_bk"> Supprimer aussi toutes les sauvegardes (plus de retour possible)</label>
+   <button class="btn d solid" data-act="resetAsk">Supprimer la base de données…</button></div>`;
+  else body = `<div class="card"><button class="btn" data-act="loadAudit">${au.length ? "Actualiser" : "Afficher"} le journal</button>
+   ${au.length ? `<div style="max-height:60vh;overflow:auto;margin-top:10px"><table><thead><tr><th>Date</th><th>Action</th><th>Détail</th></tr></thead><tbody>${au.map((a) => `<tr><td class="small">${h(a.ts.replace("T", " "))}</td><td class="small"><b>${h(a.action)}</b></td><td class="small">${h(a.detail)}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>`;
+  return `<h1>⚙ Paramètres de l'application</h1><p class="sub">Réglages de l'application elle-même (apparence, règles, sauvegardes, données). Ils sont séparés du parcours de travail du menu.</p>
+  <div class="tabs">${tabs.map(([k, l]) => `<button data-act="setTab" data-k="${k}" class="${S.setTab === k ? "on" : ""}">${l}</button>`).join("")}</div>${body}`;
+}
+
+/* ------------------------------------------------------------------ Archive (lecture seule) */
+function vArchive() {
+  const a = S.arch;
+  if (!a) return `<h1>Archive</h1><div class="card"><p>Archive introuvable.</p><button class="btn" data-act="go" data-v="sheets">Retour</button></div>`;
+  const p = a.plan, names = p ? p.fdc_names : {};
+  const rows = p ? p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span><span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin${p.passe && p.passe[f] ? " · passe " + h(p.passe[f]) : ""}</span></div>
+    <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}">${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div></div>`).join("") : "";
+  const exc = Object.keys(a.exclusions || {});
+  return `<button class="btn back" data-act="go" data-v="sheets">← Retour aux archives</button>
+  <h1>${h(frDate(a.date))} <span class="tag ok">archivée</span></h1><p class="sub">Lecture seule : ceci est la photo de la journée au moment où vous avez cliqué sur « Terminer ».</p>
+  ${p ? `<div class="kpis"><div class="kpi"><b>${p.fdc_ids.length}</b><span>FDC</span></div><div class="kpi"><b>${a.day_rooms.length - exc.length}</b><span>chambres</span></div><div class="kpi"><b>${p.reported.length}</b><span>reportées</span></div><div class="kpi"><b>${exc.length}</b><span>exclues</span></div><div class="kpi"><b>v${p.version}</b><span>version validée</span></div></div>
+  <div class="row" style="margin:12px 0"><a class="btn p" target="_blank" href="/api/pdf?id=${a.plan_id || p.id}&fdc=all">🖨 Feuilles (PDF)</a><a class="btn" href="/api/pdf?id=${a.plan_id || p.id}&fdc=all&dl=1">⬇ Télécharger</a>${a.sheets_opened ? '<span class="tag ok">feuilles ouvertes ✓</span>' : ""}</div>
+  <h2>Détail par femme de chambre</h2>${rows}
+  <h2>Chambres reportées au lendemain (${p.reported.length})</h2><div class="card">${p.reported.length ? `<div class="chips">${p.reported.map((n) => `<span class="chip dep">${n}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div>` : '<span class="muted">Aucune</span>'}${exc.length ? `<div class="sep"></div><span class="small muted">Exclues : ${exc.join(", ")}</span>` : ""}</div>` : '<div class="msg warn">Pas de répartition dans cette archive.</div>'}
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="openDay" data-d="${h(a.date)}">Ouvrir cette journée dans l'application</button></div>`;
+}
+
+/* ------------------------------------------------------------------ fenêtre de dialogue */
+function modal({ title, html, ok = "Valider", okCls = "p", cancel = "Annuler", validate, collect }) {
+  return new Promise((resolve) => {
+    const ov = document.createElement("div"); ov.className = "ov";
+    ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h2 style="margin-top:0">${title}</h2><div class="dlgbody">${html}</div><div class="row dlgbtn">${cancel ? `<button class="btn" data-m="no">${h(cancel)}</button>` : ""}<button class="btn ${okCls}" data-m="ok">${h(ok)}</button></div></div>`;
+    document.body.appendChild(ov);
+    const okb = ov.querySelector('[data-m="ok"]');
+    const upd = () => { if (validate) okb.disabled = !validate(ov); };
+    const close = (v) => { document.removeEventListener("keydown", kd); ov.remove(); resolve(v); };
+    const kd = (e) => { if (e.key === "Escape") close(null); };
+    document.addEventListener("keydown", kd);
+    ov.addEventListener("input", upd); ov.addEventListener("change", upd);
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(null); const b = e.target.closest("[data-m]"); if (!b) return; if (b.dataset.m === "no") close(null); else if (!b.disabled) close(collect ? collect(ov) : true); });
+    upd(); const f = ov.querySelector("input[type=text]") || okb; f.focus();
+  });
+}
+
+/* ------------------------------------------------------------------ actions */
+function closeMenu() { $("#menu").hidden = true; }
+function openMenu(el, title, items) {
+  const m = $("#menu"), r = el.getBoundingClientRect();
+  m.innerHTML = `<div class="h">${h(title)}</div>` + items.map((it, i) => it.sep ? '<div class="sep" style="margin:4px 0"></div>' : `<button data-mi="${i}">${h(it.label)}</button>`).join("");
+  m.hidden = false;
+  m.style.left = Math.min(r.left, innerWidth - 240) + "px";
+  m.style.top = Math.min(r.bottom + 4, innerHeight - 40 - items.length * 32) + "px";
+  m.onclick = async (e) => { const b = e.target.closest("[data-mi]"); if (!b) return; closeMenu(); await items[+b.dataset.mi].fn(); };
+}
+const A = {
+  stepGo: (d) => { const i = VIEWS.findIndex((v) => v[0] === S.view), j = i + Number(d.d); if (i >= 0 && VIEWS[j]) A.go({ v: VIEWS[j][0] }); },
+  pnav: () => document.body.classList.toggle("navopen"),
+  go: async (d) => { document.body.classList.remove("navopen"); if (d.v === "sheets" && S.st) { if (S.view !== "sheets") { try { history.pushState({ v: "sheets" }, ""); } catch (e) { /* ignoré */ } } S.view = "sheets"; await reload(); document.getElementById("main").scrollTop = 0; return; } go(d.v); },
+  async addFdc() { const v = $("#newfdc").value; if (await run(() => api("POST", "/api/fdc/add", { name: v }), "Personne ajoutée.")) await reload(); },
+  renStart: (d) => { S.editFdc = +d.id; render(); const i = $("#ren"); if (i) { i.focus(); i.select(); } },
+  renNo: () => { S.editFdc = null; render(); },
+  async renOk(d) { const v = $("#ren").value; if (await run(() => api("POST", "/api/fdc/rename", { id: +d.id, name: v }), "Nom modifié.")) { S.editFdc = null; await reload(); } },
+  async actv(d) { await run(() => api("POST", "/api/fdc/active", { id: +d.id, active: d.v === "1" })); await reload(); },
+  async pres(d) {
+    const id = +d.id, k = d.k, cur = new Set(S.st.day[k === "today" ? "present_today" : "present_tomorrow"]);
+    cur.has(id) ? cur.delete(id) : cur.add(id);
+    await run(() => api("POST", "/api/day/presence", { date: S.date, [k]: [...cur] })); await reload();
+  },
+  async ackRoom(d) { await run(() => api("POST", "/api/room/ack", { date: S.date, number: +d.n })); await reload(); },
+  async rmRoom(d) { if (!confirm(`Supprimer la chambre ${d.n} de la liste du jour ?`)) return; await run(() => api("POST", "/api/room/remove", { date: S.date, number: +d.n })); await reload(); },
+  async addRoom() { const n = $("#addn").value; if (!n) return toast("Choisissez un numéro de chambre.", true); if (await run(() => api("POST", "/api/room/add", { date: S.date, number: +n, cat: $("#addc").value }), "Chambre ajoutée.")) await reload(); },
+  async applyCarry() { const r = await run(() => api("POST", "/api/day/carry/apply", { date: S.date })); if (r) { toast(r.added.length ? `Ajoutées : ${r.added.join(", ")}` : "Rien à ajouter."); await reload(); } },
+  async exAck(d) { await run(() => api("POST", "/api/day/exclude/ack", { date: S.date, number: +d.n })); await reload(); },
+  async exOff(d) { await run(() => api("POST", "/api/day/exclude", { date: S.date, number: +d.n, excluded: false })); await reload(); },
+  async bed(d) { const r = S.st.rooms.find((x) => x.number === +d.n); const nb = r.bed === "DBL" ? "TWIN" : "DBL"; await run(() => api("POST", "/api/bed", { number: +d.n, bed: nb })); await reload(); },
+  async bedsOk() { await run(() => api("POST", "/api/beds/confirm"), "✔ Configuration confirmée et enregistrée."); await reload(); },
+  async excl(d) { const n = +d.n, on = S.st.exclusions[n] === undefined; await run(() => api("POST", "/api/day/exclude", { date: S.date, number: n, excluded: on })); await reload(); },
+  async pickScen(d) {
+    const rooms = (S.reports.suggested_rooms || {})[String(+d.r)] || [];
+    const r = await run(() => api("POST", "/api/day/reports", { date: S.date, rooms, done: true }));
+    if (r) { S.reportSel = new Set(); S.fresh = true; await reload(); toast(r.report_sel.length ? `✔ Choix pris en compte : ${r.report_sel.length} chambre(s) reportée(s).` : "✔ Choix pris en compte : aucun report."); }
+  },
+  async repConfirm() {
+    const cands = S.reports.candidates, rooms = [...S.reportSel].filter((n) => cands.some((x) => x.number === n));
+    const r = await run(() => api("POST", "/api/day/reports", { date: S.date, rooms, done: true }));
+    if (r) { S.reportSel = new Set(); S.fresh = true; await reload(); toast(rooms.length ? `✔ Choix pris en compte : ${rooms.length} chambre(s) reportée(s).` : "✔ Choix pris en compte : aucun report."); }
+  },
+  async repReset() {
+    const r = await run(() => api("POST", "/api/day/reports", { date: S.date, rooms: [], done: false }));
+    if (r) { S.reportSel = new Set(); await reload(); toast("Choix annulé : la liste est de nouveau affichée."); }
+  },
+  async generate() {
+    const d = S.st.day;
+    if (!d.report_done) {
+      const draft = [...S.reportSel].length;
+      const msg = draft ? `Vous avez coché ${draft} chambre(s) à reporter mais sans cliquer sur « Confirmer ce choix » : elles ne seront PAS reportées.\nGénérer quand même, sans aucun report ?` : "Aucun choix de report n'a été pris en compte : toutes les chambres seront à faire aujourd'hui.\nGénérer quand même ?";
+      if (!confirm(msg)) return;
+    }
+    if (S.st.plan && !confirm("Une proposition est déjà en cours. La remplacer par une nouvelle génération ? (les déplacements manuels seront perdus)")) return;
+    const p = await run(() => api("POST", "/api/plan/generate", { date: S.date }));
+    if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
+  },
+  roomMenu(d, el) {
+    const n = +d.n, f = +d.f, p = S.st.plan, items = [];
+    p.fdc_ids.filter((x) => x !== f).forEach((x) => items.push({ label: "→ " + p.fdc_names[x], fn: async () => { await run(() => api("POST", "/api/plan/move", { id: p.id, room: n, to: x })); await reload(); } }));
+    if (p.cats[n] === "DEP") { items.push({ sep: 1 }); items.push({ label: "⏭ Reporter au lendemain", fn: async () => { await run(() => api("POST", "/api/plan/report", { id: p.id, room: n, reported: true })); await reload(); } }); }
+    else { items.push({ sep: 1 }); items.push({ label: "(recouche : non reportable)", fn: () => {} }); }
+    openMenu(el, `Chambre ${n} (${p.cats[n]}, ${p.beds[n]})`, items);
+  },
+  unMenu(d, el) {
+    const n = +d.n, p = S.st.plan, items = [];
+    if (p.cats[n] === "DEP") items.push({ label: "⏭ Reporter au lendemain", fn: async () => { await run(() => api("POST", "/api/plan/report", { id: p.id, room: n, reported: true })); await reload(); } });
+    p.fdc_ids.forEach((x) => items.push({ label: "Attribuer à " + p.fdc_names[x], fn: async () => { await run(() => api("POST", "/api/plan/assign", { id: p.id, room: n, to: x })); await reload(); } }));
+    openMenu(el, `Chambre ${n} non attribuée`, items);
+  },
+  repMenu(d, el) {
+    const n = +d.n, p = S.st.plan;
+    openMenu(el, `Chambre ${n} reportée`, [{ label: "↩ Rapatrier aujourd'hui (à attribuer)", fn: async () => { await run(() => api("POST", "/api/plan/report", { id: p.id, room: n, reported: false })); await reload(); } }]);
+  },
+  async rebalance() { if (await run(() => api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: true }), "Répartition rééquilibrée.")) await reload(); },
+  async regen() { if (!confirm("Nouveau tirage : vos déplacements manuels seront perdus. Continuer ?")) return; if (await run(() => api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: false }), "Nouveau tirage effectué.")) await reload(); },
+  async discard() { if (!confirm("Abandonner cette proposition ? (elle reste archivée dans l'historique)")) return; if (await run(() => api("POST", "/api/plan/discard", { id: S.st.plan.id }))) { await reload(); go("prep"); } },
+  async validate() { if (!confirm("Valider définitivement cette répartition ? Elle sera figée (vous pourrez toujours créer une nouvelle version).")) return; if (await run(() => api("POST", "/api/plan/validate", { id: S.st.plan.id }), "Répartition validée et sauvegardée.")) await reload(); },
+  async newVersion() { if (!confirm("Créer une nouvelle version modifiable ? La version validée actuelle reste conservée tant que la nouvelle n'est pas validée.")) return; if (await run(() => api("POST", "/api/plan/newversion", { date: S.date }))) await reload(); },
+  async openDay(d) { S.date = d.d; $("#date").value = S.date; await reload(); go("result"); },
+  async saveRules() {
+    const body = { cap: +$("#s_cap").value, margin_pct: +$("#s_mp").value, margin_min: +$("#s_mm").value, passe_mode: $("#s_pm").value, default_strict: $("#s_ds").value === "1", hotel: $("#s_h").value, pc_tasks: $("#s_pc").value.split("\n") };
+    if (await run(() => api("POST", "/api/settings", body), "Règles enregistrées.")) await reload();
+  },
+  toggleScen: () => { S.allScen = !S.allScen; render(); },
+  async repLoad(d) {
+    const x = S.repHist[+d.i]; if (!x) return;
+    const r = await run(() => api("POST", "/api/day/reports", { date: S.date, rooms: x.rooms, done: true }));
+    if (r) { await reload(); toast("✔ Choix rechargé : " + (x.rooms.length ? x.rooms.length + " chambre(s) reportée(s)." : "aucun report.")); }
+  },
+  pref: (d) => { setPref(d.k, d.v); render(); },
+  demoPop: (d, el) => { el.classList.remove("popit"); void el.offsetWidth; el.classList.add("popit"); },
+  demoToast: () => toast("✔ Voici un message : il glisse depuis le bas."),
+  demoDlg: () => modal({ title: "Exemple de fenêtre", html: "<p>Voici l'animation d'ouverture d'une fenêtre.</p>", ok: "Fermer", cancel: null }),
+  setTab: (d) => { S.setTab = d.k; render(); },
+  async finish() {
+    const st = S.st, v = st.validated_plan;
+    if (!v) return toast("Validez d'abord la répartition.", true);
+    const opened = !!st.day.sheets_at;
+    const r = await modal({ title: "✔ Terminer la journée du " + h(frDate(S.date)), ok: "Terminer et archiver", okCls: "g",
+      html: `<ul class="chk"><li>Répartition validée (version ${v.version})</li><li class="${opened ? "" : "warn"}">${opened ? "Feuilles PDF ouvertes / téléchargées" : "<b>Vous n'avez pas encore ouvert les feuilles PDF.</b> Vous pourrez toujours les retrouver dans les archives."}</li></ul>
+      <p class="small muted">Tout sera sauvegardé (répartition, équipe, exclusions, reports) et rangé dans « Journées terminées ». Puis la journée suivante s'ouvre, vide.</p>
+      <label><input type="checkbox" id="m_team" checked> Garder la liste des personnes présentes (prévues demain)</label>
+      <label><input type="checkbox" id="m_excl" checked> Garder les chambres exclues (à revérifier demain)</label>`,
+      collect: (ov) => ({ keep_team: ov.querySelector("#m_team").checked, keep_excl: ov.querySelector("#m_excl").checked }) });
+    if (!r) return;
+    const res = await run(() => api("POST", "/api/day/finish", Object.assign({ date: S.date }, r)));
+    if (!res) return;
+    S.date = res.next_date; $("#date").value = S.date; S.reportSel = new Set(); S.importInfo = null; S.arch = null;
+    await reload(); go("home");
+    toast(`✔ Journée terminée et archivée. Nouvelle journée : ${frDate(S.date)}.${res.carried_rooms && res.carried_rooms.length ? " " + res.carried_rooms.length + " chambre(s) reportée(s) à retrouver." : ""}`);
+  },
+  async reopen() {
+    if (!confirm("Rouvrir cette journée ? Elle redevient consultable (la répartition validée reste figée ; « Modifier » crée une nouvelle version).")) return;
+    if (await run(() => api("POST", "/api/day/reopen", { date: S.date }), "Journée rouverte.")) await reload();
+  },
+  async viewArch(d) { const a = await run(() => api("GET", "/api/archive?id=" + d.id)); if (a) { S.arch = a; go("archive"); } },
+  async resetAsk() {
+    const scope = (document.querySelector("input[name=rscope]:checked") || {}).value || "days", delBk = $("#r_bk").checked;
+    const what = scope === "all" ? "<b>TOUTES les données</b> (journées, archives, équipe, configuration Twin/DBL, paramètres, journal)" : "<b>toutes les journées</b> (imports, répartitions, archives, reports)";
+    const r = await modal({ title: "⚠ Supprimer la base de données ?", ok: "Supprimer définitivement", okCls: "d solid", validate: (ov) => ov.querySelector("#m_conf").value.trim().toUpperCase() === "SUPPRIMER",
+      html: `<p>Vous allez effacer ${what}.</p><p class="small">${delBk ? "<b>Les sauvegardes seront aussi supprimées : aucun retour possible.</b>" : "Une sauvegarde de sécurité est créée juste avant ; vous pourrez la restaurer dans Paramètres › Sauvegardes."}</p>
+      <p>Pour confirmer, tapez <b>SUPPRIMER</b> :</p><input type="text" id="m_conf" autocomplete="off" placeholder="SUPPRIMER">`,
+      collect: (ov) => ov.querySelector("#m_conf").value });
+    if (!r) return;
+    if (!(await run(() => api("POST", "/api/reset", { scope, confirm: r, delete_backups: delBk })))) return;
+    S.bk = null; S.audit = null; S.arch = null; S.reportSel = new Set(); S.importInfo = null;
+    await reload(); toast("Base de données vidée : l'application est propre.");
+  },
+  async backup() { const r = await run(() => api("POST", "/api/backup"), "Sauvegarde créée."); if (r) { S.bk = (await api("GET", "/api/backups")).backups; render(); } },
+  async exportAll() {
+    const r = await run(() => api("GET", "/api/export"));
+    if (!r) return;
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    FDCViewer.download(new Blob([r.text], { type: "application/json" }), `GestionFDC_sauvegarde_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`);
+    toast("Fichier exporté : gardez-le en lieu sûr (Drive, e-mail…).");
+  },
+  async installApp() { const e = window.__installEvt; if (!e) return; e.prompt(); try { await e.userChoice; } catch (x) { /* ignoré */ } window.__installEvt = null; render(); },
+  async loadBk() { S.bk = (await api("GET", "/api/backups")).backups; render(); },
+  async loadAudit() { S.audit = (await api("GET", "/api/audit")).log; render(); },
+  async restore(d) {
+    if (!confirm(`Restaurer la sauvegarde « ${d.n} » ?\nL'état actuel sera d'abord sauvegardé automatiquement.`)) return;
+    const r = await run(() => api("POST", "/api/restore", { name: d.n }), "Sauvegarde restaurée.");
+    if (r) { S.bk = null; S.audit = null; await reload(); }
+  },
+};
+const CH = {
+  async cat(el) { if (!el.value) return; await run(() => api("POST", "/api/room/cat", { date: S.date, number: +el.dataset.n, cat: el.value })); await reload(); },
+  async strict(el) { await run(() => api("POST", "/api/day/options", { date: S.date, strict: el.value === "1" })); await reload(); },
+  async pcon(el) { await run(() => api("POST", "/api/day/options", { date: S.date, pc_on: el.checked })); await reload(); },
+  async pcfdc(el) { await run(() => api("POST", "/api/day/options", { date: S.date, pc_fdc: el.value ? +el.value : null })); await reload(); },
+  async pctask(el) { const set = new Set(S.st.day.pc_tasks); el.checked ? set.add(el.dataset.t) : set.delete(el.dataset.t); await run(() => api("POST", "/api/day/options", { date: S.date, pc_tasks: [...set] })); await reload(); },
+  async forecast(el) { const r = await run(() => api("POST", "/api/day/forecast", { date: S.date, rooms: el.value })); if (r) { toast(r.note); await reload(); } },
+  repsel(el) { const n = +el.dataset.n; el.checked ? S.reportSel.add(n) : S.reportSel.delete(n); S.pop = String(n); render(); },
+  repNone() { S.reportSel = new Set(); render(); },
+  async bkopt() { const body = { backup_on_start: $("#s_bs").checked, keep_backups: +$("#s_kb").value }; if (await run(() => api("POST", "/api/settings", body), "Réglage enregistré.")) await reload(); },
+  async bedchk(el) { await run(() => api("POST", "/api/day/options", { date: S.date, bed_checked: el.checked })); await reload(); },
+  async exchk(el) { await run(() => api("POST", "/api/day/options", { date: S.date, excl_checked: el.checked })); await reload(); },
+  async passe(el) { const passe = {}; document.querySelectorAll("[data-change=passe]").forEach((i) => (passe[i.dataset.f] = i.value)); await run(() => api("POST", "/api/plan/passe", { id: S.st.plan.id, passe })); },
+  async planpc(el) { await run(() => api("POST", "/api/plan/pc", { id: S.st.plan.id, fdc: +el.value })); await reload(); },
+};
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#menu")) closeMenu();
+  if (document.body.classList.contains("navopen") && !e.target.closest("#nav,#pbar,#menubtn")) document.body.classList.remove("navopen");
+  const pa = e.target.closest("a[href^='/api/pdf']"); if (pa) { e.preventDefault(); openPdf(pa.getAttribute("href")); return; }
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  if (el.tagName === "A" && el.getAttribute("href") === "#") e.preventDefault();
+  if (el.dataset.n && el.closest(".room,.chip")) S.pop = el.dataset.n;
+  const fn = A[el.dataset.act]; if (fn) fn(el.dataset, el);
+});
+document.addEventListener("change", (e) => {
+  const el = e.target.closest("[data-change]");
+  if (el && CH[el.dataset.change]) return CH[el.dataset.change](el);
+  if (e.target.id === "file") doImport(e.target.files[0]);
+  if (e.target.id === "bkfile") doImportBackup(e.target.files[0]);
+});
+async function doImportBackup(file) {
+  if (!file) return;
+  if (!confirm("Remplacer TOUTES les données de l'application par celles de ce fichier ?\nL'état actuel est d'abord sauvegardé automatiquement.")) return;
+  const buf = await file.arrayBuffer();
+  const r = await run(() => api("POST", "/api/import-backup", null, buf), "Données importées.");
+  if (r) { S.bk = null; S.audit = null; S.arch = null; S.reportSel = new Set(); S.importInfo = null; await reload(); }
+}
+document.addEventListener("toggle", (e) => { if (e.target.dataset && e.target.dataset.tg === "man") S.manOpen = e.target.open; }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches && e.target.matches("tr[data-act]")) e.target.click(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "newfdc") A.addFdc(); if (e.key === "Enter" && e.target.id === "ren") A.renOk(e.target.dataset); });
+
+/* ------------------------------------------------------------------ thème / préférences d'affichage */
+const THEMES = [["auto", "🌓", "Auto"], ["light", "☀️", "Clair"], ["dark", "🌙", "Sombre"]];
+$("#theme").addEventListener("click", () => { const i = THEMES.findIndex((q) => q[0] === prefs().theme); setPref("theme", THEMES[(i + 1) % 3][0]); if (S.view === "settings") render(); });
+$("#menubtn").addEventListener("click", () => document.body.classList.toggle("navopen"));
+try { const old = localStorage.getItem("fdc-theme"); if (old && !localStorage.getItem("fdc-prefs")) { localStorage.setItem("fdc-prefs", JSON.stringify(Object.assign({}, PREF_DEF, { theme: old }))); } } catch (e) { /* ignoré */ }
+applyPrefs();
+window.addEventListener("resize", applyPrefs);
+
+/* ------------------------------------------------------------------ démarrage */
+async function init() {
+  const di = $("#date");
+  di.value = S.date;
+  di.addEventListener("change", async () => { if (!di.value) return; S.date = di.value; S.reportSel = new Set(); S.importInfo = null; await reload(); });
+  await window.FDC.ready;
+  await reload();
+  history.replaceState({ v: S.view }, "");
+}
+window.addEventListener("error", (e) => toast("Erreur d'affichage : " + e.message, true));
+init().catch((e) => { document.getElementById("main").innerHTML = `<div class="msg bad"><b>Impossible de démarrer.</b> ${h(e.message)}${/déjà ouverte/.test(e.message) ? "" : "<br><br>Vérifiez que le stockage du navigateur n'est pas bloqué (navigation privée, stockage désactivé), puis rouvrez l'application."}</div>`; });

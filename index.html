@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>try{var p=JSON.parse(localStorage.getItem("fdc-prefs")||"{}"),t=p.theme||localStorage.getItem("fdc-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<title>Gestion FDC</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><span class="logo">FDC</span><div><b>Gestion FDC</b><small id="hotel"></small></div><button id="menubtn" aria-label="Menu">☰</button></div>
+    <div class="datebox"><label for="date">Journée de travail</label><input type="date" id="date"><div id="datefr"></div></div>
+    <nav id="nav"></nav>
+    <div class="navsep"></div>
+    <button id="settingsbtn" class="setbtn" data-act="go" data-v="settings">⚙ <span class="t">Paramètres de l'application</span></button>
+    <div class="sidefoot"><div class="ver" id="ver"></div><button id="theme" title="Changer le thème"></button></div>
+  </aside>
+  <main id="main"><div class="loading">Chargement…</div></main>
+</div>
+<div id="pbar"><button id="pprev" data-act="stepGo" data-d="-1" aria-label="Étape précédente">‹</button><button id="pcur" data-act="pnav"></button><button id="pnext" data-act="stepGo" data-d="1" aria-label="Étape suivante">›</button></div>
+<div id="toast" hidden></div>
+<div id="menu" hidden></div>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="pyrandom.js"></script>
+<script src="engine.js"></script>
+<script src="core.js"></script>
+<script src="pdfsheet.js"></script>
+<script src="pdftext.js"></script>
+<script src="store.js"></script>
+<script src="api.js"></script>
+<script src="boot.js"></script>
+<script src="viewer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
