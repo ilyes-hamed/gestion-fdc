@@ -414,3 +414,8 @@ body.pdfopen{overflow:hidden}
   body.printing #pdfview canvas{width:100%!important;height:auto!important}
   @page{size:A4 portrait;margin:0}
 }
+
+/* le bouton principal n'est plus collé en bas de l'écran : il ne cache plus rien (Abandonner, etc.) */
+body.l-phone .stickbar{position:static;padding:14px 0 6px;background:none}
+body.l-phone .stickbar .btn{box-shadow:none}
+body.l-phone #main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}

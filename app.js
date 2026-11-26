@@ -230,11 +230,19 @@ function vBeds() {
 }
 
 /* ------------------------------------------------------------------ 5. Exclusions */
+function exPending() {
+  const st = S.st, ex = st.exclusions;
+  const list = st.day_rooms.filter((r) => ex[r.number] === false).map((r) => r.number);
+  if (!list.length || !st.editable) return "";
+  return `<div class="msg warn" style="margin:12px 0"><b>⛔ À confirmer : chambre(s) exclue(s) mais présente(s) dans le fichier</b>
+   ${list.map((n) => `<div class="row" style="margin-top:8px;align-items:center"><b style="font-size:18px;min-width:52px">${n}</b><button class="btn g" data-act="exAck" data-n="${n}">✔ Garder exclue</button><button class="btn" data-act="exOff" data-n="${n}">↩ Réactiver</button></div>`).join("")}</div>`;
+}
 function vExcl() {
   const st = S.st, ex = st.exclusions, inFile = new Set(st.day_rooms.map((r) => r.number)), ed = st.editable;
   const cell = (n) => `<div class="room ${ex[n] !== undefined ? "ex" : ""} ${inFile.has(n) ? "inf" : ""}" ${ed ? `data-act="excl" data-n="${n}"` : ""}>${n}</div>`;
   const list = Object.keys(ex).map(Number).sort((a, b) => a - b);
   return `<h1>Chambres exclues de la répartition</h1><p class="sub">Toutes les chambres sont attribuables par défaut. Cliquez pour exclure (travaux, indisponible, à ne pas nettoyer…) ou réactiver. <b>Indépendant du Twin/DBL.</b> Les exclusions du jour précédent sont reprises comme point de départ : vérifiez-les.</p>
+  ${exPending()}
   ${[1, 2, 3].map((f) => `<div class="card"><h2 style="margin-top:0">${f === 1 ? "1er" : f + "ᵉ"} étage</h2><div class="floor">${FLOORS[f].map(cell).join("")}</div></div>`).join("")}
   <div class="card"><b>Liste des chambres exclues (${list.length})</b><div class="chips" style="margin-top:8px">${list.length ? list.map((n) => `<span class="tag bad">${n}${inFile.has(n) ? " · dans le fichier" : ""}</span>`).join("") : '<span class="muted">Aucune</span>'}</div>
   <p class="muted small">Une chambre exclue n'est jamais attribuée, jamais comptée dans la charge. Un point bleu = la chambre figure dans le PDF importé.</p></div>`;
@@ -300,6 +308,7 @@ function vPrep() {
   <h2>Vérifications obligatoires</h2><div class="card">
    <label class="row"><input type="checkbox" data-change="bedchk" ${d.bed_checked ? "checked" : ""} ${ed ? "" : "disabled"}> <span><b>Configurations Twin/DBL vérifiées</b> <button class="btn sm" data-act="go" data-v="beds">voir l'étage 1</button></span></label>
    <label class="row" style="margin-top:8px"><input type="checkbox" data-change="exchk" ${d.excl_checked ? "checked" : ""} ${ed ? "" : "disabled"}> <span><b>Chambres exclues vérifiées</b> (${c.excl}) <button class="btn sm" data-act="go" data-v="excl">voir les exclusions</button></span></label></div>
+  ${exPending()}
   ${rd.length ? `<div class="msg bad"><b>Avant de générer :</b><ul>${rd.map((p) => `<li>${h(p.msg)}</li>`).join("")}</ul></div>` : `<div class="msg ok">Tout est prêt.</div>`}
   ${ed ? `<div class="stickbar"><button class="btn g big" data-act="generate" ${rd.length ? "disabled" : ""}>GÉNÉRER LA RÉPARTITION</button></div>` : ""}`;
 }
