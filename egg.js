@@ -48,6 +48,7 @@
         var small = !isRow && r.height <= 120 && (r.width <= 420 || deco);
         if (leaf || small) {
           var inMain = mainOK && main.contains(e);
+          if (/^(TD|TH)$/.test(tg)) ghosts.push(e);
           P.push({ e: e, inMain: inMain, top: inMain ? r.top - mRect.top + st0 : r.top, h: r.height, w: r.width, cx: r.left + r.width / 2, left: r.left, disp: cs.display, pos: cs.position, vis: r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw });
         } else {
           if (deco && e !== main && e.id !== "side" && r.width < vw * 0.99) ghosts.push(e);   // le contenant disparaît, son contenu tombe
@@ -67,28 +68,43 @@
       if (p.disp === "inline") s.display = "inline-block";              // translate ne marche pas sur les éléments « inline »
       if (p.pos === "static") s.position = "relative";
       s.zIndex = "2";
-      p.dx = 0; p.dy = 0; p.vy = 0; p.vx = 0; p.rot = 0; p.vr = 0; p.rest = false; p.go = false; p.lat = 0;
+      p.dx = 0; p.dy = 0; p.rot = 0; p.rest = false; p.lat = 0;
       p.rel = 700 + Math.random() * 1500; p.rum = rnd(0.8, 2.6);
       p.mass = Math.min(1.8, Math.max(.7, Math.sqrt(p.w * p.h) / 150));
     });
     ghosts.forEach(function (g) { g.classList.add("egg-ghost"); });
     unclip.forEach(function (u) { u.classList.add("egg-unclip"); });
 
-    var BIN = 24, nb = Math.ceil(Math.max(vw, mainOK ? main.scrollWidth + mRect.left : vw) / BIN) + 3;
+    /* ---------- plan d'effondrement : où chaque morceau va se poser (tas dense, sans porte-à-faux) ---------- */
+    var BIN = 20, nb = Math.ceil(Math.max(vw, mainOK ? main.scrollWidth + mRect.left : vw) / BIN) + 3;
     var H = { main: new Array(nb).fill(0), scr: new Array(nb).fill(0) };
-    var floorMain = mainOK ? main.scrollHeight : vh, floorScr = vh;
-    function ground(p) {
-      var f = p.inMain ? floorMain : floorScr, hh = p.inMain ? H.main : H.scr;
-      var a = Math.max(0, Math.floor((p.cx + p.dx - p.w * .4) / BIN)), b = Math.min(nb - 1, Math.floor((p.cx + p.dx + p.w * .4) / BIN)), m = 0;
-      for (var k = a; k <= b; k++) if (hh[k] > m) m = hh[k];
-      return { y: f - m, m: m, a: a, b: b, hh: hh };
-    }
+    var floorMain = mainOK ? main.scrollHeight : vh, floorScr = vh, G = 2600, landed = [];
+    var sideEl = document.getElementById("side"), sideR = sideEl ? sideEl.getBoundingClientRect() : null;
+    P.forEach(function (p) {
+      p.wl = p.inMain ? mRect.left : 0; p.wr = p.inMain ? mRect.left + main.clientWidth : vw;
+      if (!p.inMain && sideR && sideEl.contains(p.e)) { p.wl = sideR.left; p.wr = sideR.right; }
+      p.est = p.rel + Math.sqrt(2 * Math.max(0, (p.inMain ? floorMain : floorScr) - (p.top + p.h)) / G) * 1000;
+    });
+    P.slice().sort(function (x, y) { return x.est - y.est; }).forEach(function (p) {
+      var f = p.inMain ? floorMain : floorScr, hh = p.inMain ? H.main : H.scr, half = Math.min(p.w, p.wr - p.wl) / 2, best = null;
+      for (var c = 0; c < 16; c++) {
+        var x = c === 0 ? p.cx : c < 7 ? p.cx + rnd(-1, 1) * (150 + c * 60) : rnd(p.wl + half, Math.max(p.wl + half + 1, p.wr - half));
+        x = Math.max(p.wl + half, Math.min(p.wr - half, x));
+        var a = Math.max(0, Math.floor((x - half) / BIN)), b = Math.min(nb - 1, Math.floor((x + half) / BIN)), m = 0, lo = 1e9;
+        for (var k = a; k <= b; k++) { if (hh[k] > m) m = hh[k]; if (hh[k] < lo) lo = hh[k]; }
+        var score = m + (m - lo) * .7 + Math.abs(x - p.cx) * .012;
+        if (!best || score < best.score) best = { x: x, a: a, b: b, m: m, score: score };
+      }
+      var rest = f - best.m - (p.top + p.h);                       // distance de chute jusqu'au tas
+      p.tx = best.x - p.cx; p.ty = Math.max(0, rest);
+      for (var q = best.a; q <= best.b; q++) hh[q] = Math.max(hh[q], best.m + p.h * .3);
+      p.T = Math.max(.18, Math.sqrt(2 * p.ty / G)); p.tilt = rnd(-14, 14) * (p.w > 200 ? .45 : 1); p.spin = rnd(-60, 60) / p.mass;
+      p.bnc = rnd(7, 18); p.land = p.rel + p.T * 1000; p.rest = false;
+    });
+    var tEnd = 0; P.forEach(function (p) { tEnd = Math.max(tEnd, p.land + 450); });
+    landed = P.slice().sort(function (x, y) { return x.land - y.land; });
+    landed.forEach(function (p, i) { p.lat = p.land; p.z = 2 + i; });
     function put(p) { p.e.style.translate = p.dx.toFixed(1) + "px " + p.dy.toFixed(1) + "px"; p.e.style.rotate = p.rot.toFixed(2) + "deg"; }
-    function settle(p) {   // pose une pièce sur le tas
-      var g = ground(p); p.dy = g.y - (p.top + p.h); p.rest = true; p.vy = p.vx = p.vr = 0;
-      var inc = Math.min(p.h * .5, 34); for (var k = g.a; k <= g.b; k++) g.hh[k] = Math.max(g.hh[k], g.m + inc);
-      p.rot = rnd(-16, 16) * (p.w > 200 ? .45 : 1); p.lat = performance.now(); landed.push(p); p.e.style.zIndex = String(2 + landed.length); put(p);
-    }
 
     /* ---------- verrouillage de la page ---------- */
     var ov = document.createElement("div"); ov.id = "egg"; ov.setAttribute("data-notr", ""); ov.setAttribute("role", "dialog"); body.appendChild(ov);
@@ -107,51 +123,38 @@
       if (mainOK) { main.style.scrollBehavior = sb0; main.style.position = pos0; } de.style.scrollBehavior = rsb0; body.style.pointerEvents = pe0; ov.remove(); busy = false;
     }
 
-    /* ---------- 1) effondrement physique ---------- */
-    var landed = [], G = 2600, t0 = 0, last = 0, acc = 0, finished = false, FIX = 1 / 60;
-    function allRest() { for (var i = 0; i < P.length; i++) if (!P[i].rest) return false; return true; }
-    function sim(dt, el) {
-      for (var i = 0; i < P.length; i++) {
-        var p = P[i]; if (p.rest) continue;
-        if (el < p.rel) continue;
-        if (!p.go) { p.go = true; p.vr = rnd(-60, 60) / p.mass; p.vx = rnd(-70, 70); p.vy = rnd(0, 40); }
-        p.vy += G * dt; p.dy += p.vy * dt; p.dx += p.vx * dt; p.rot += p.vr * dt;
-        var wl = (p.inMain ? mRect.left : 0) + p.w / 2, wr = (p.inMain ? mRect.left + main.clientWidth : vw) - p.w / 2;
-        if (p.cx + p.dx < wl) { p.dx = wl - p.cx; p.vx = Math.abs(p.vx) * .35; } else if (p.cx + p.dx > wr) { p.dx = wr - p.cx; p.vx = -Math.abs(p.vx) * .35; }
-        var g = ground(p), bottom = p.top + p.h + p.dy;
-        if (bottom >= g.y) {
-          p.dy = g.y - (p.top + p.h);
-          if (p.vy > 450) { p.vy = -p.vy * .24; p.vr *= .55; p.vx *= .55; p.dy -= 1; }
-          else {
-            var lo = 1e9, dirn = 0, hl = 0, hr = 0, c1 = 0, c2 = 0;
-            for (var q = 1; q <= 4; q++) { hl += g.hh[Math.max(0, g.a - q)] || 0; hr += g.hh[Math.min(nb - 1, g.b + q)] || 0; }
-            hl /= 4; hr /= 4; lo = Math.min(hl, hr);
-            if (g.m - lo > 44 && (p.slide = (p.slide || 0) + 1) < 60 && p.w < 420) { dirn = hl < hr ? -1 : 1; p.vx = dirn * rnd(140, 260); p.vy = 0; p.vr += dirn * rnd(30, 110); p.dy -= 1; }
-            else { settle(p); continue; }
-          }
-        }
-      }
-    }
+    /* ---------- 1) effondrement : chute avec gravité vers la position prévue, petit rebond, puis repos ---------- */
+    var t0 = 0, finished = false;
     function frame(now) {
       if (finished) return;
-      var dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; var el = now - t0, n = 0;
-      // grondement avant la chute
+      var el = now - t0, dt = 0.016;
       for (var i = 0; i < P.length; i++) {
-        var q = P[i]; if (q.go || q.rest) continue;
-        var amp = Math.min(3.2, el / 300) * q.rum;
-        q.e.style.translate = ((Math.random() - .5) * amp * 2).toFixed(1) + "px " + ((Math.random() - .5) * amp).toFixed(1) + "px"; q.e.style.rotate = ((Math.random() - .5) * amp * .5).toFixed(2) + "deg";
+        var p = P[i]; if (p.rest) continue;
+        if (el < p.rel) {                                               // grondement avant de céder
+          var amp = Math.min(3.2, el / 300) * p.rum;
+          p.e.style.translate = ((Math.random() - .5) * amp * 2).toFixed(1) + "px " + ((Math.random() - .5) * amp).toFixed(1) + "px"; p.e.style.rotate = ((Math.random() - .5) * amp * .5).toFixed(2) + "deg";
+          continue;
+        }
+        var t = (el - p.rel) / 1000;
+        if (t < p.T) {
+          var u = t / p.T;
+          p.dy = p.ty * u * u; p.dx = p.tx * u; p.rot = p.tilt * Math.pow(u, .7) + p.spin * Math.sin(Math.PI * u);
+          if (!p.z0) { p.z0 = 1; p.e.style.zIndex = String(p.z); }
+        } else {
+          var w = (t - p.T) / .38;
+          if (w >= 1) { p.dy = p.ty; p.dx = p.tx; p.rot = p.tilt; p.rest = true; }
+          else { p.dy = p.ty - p.bnc * Math.sin(Math.PI * w) * (1 - w); p.dx = p.tx; p.rot = p.tilt + (p.spin * .05) * Math.sin(Math.PI * 3 * w) * (1 - w); }
+        }
+        put(p);
       }
-      while (acc >= FIX && n < 6) { sim(FIX, el - (acc - FIX) * 1000); acc -= FIX; n++; }
-      if (acc > FIX * 6) acc = 0;
-      for (var j = 0; j < P.length; j++) { var p = P[j]; if (p.go && !p.rest) put(p); }
-      if (mainOK && el > 450 && maxScroll > 0) { var s = main.scrollTop, mx = main.scrollHeight - main.clientHeight; main.scrollTop = s + (mx - s) * Math.min(1, dt * 2.6) + 0.6; }
-      if ((allRest() && el > 1500) || el > 10000) {
-        P.forEach(function (p) { if (!p.rest) { p.go = true; settle(p); } });   // les retardataires se posent sur le tas
+      if (mainOK && el > 450 && maxScroll > 0) { var s0 = main.scrollTop, mx = main.scrollHeight - main.clientHeight; main.scrollTop = s0 + (mx - s0) * Math.min(1, 0.045 * 2.4) + 0.6; }
+      if (el > tEnd + 300) {
+        P.forEach(function (p) { p.dy = p.ty; p.dx = p.tx; p.rot = p.tilt; p.rest = true; put(p); });
         finished = true; if (mainOK) main.scrollTop = main.scrollHeight; return setTimeout(stage2, 500);
       }
       requestAnimationFrame(frame);
     }
-    if (calm || !P.length) setTimeout(stage2, 60); else requestAnimationFrame(function (n0) { t0 = last = n0; frame(n0); });
+    if (calm || !P.length) setTimeout(stage2, 60); else requestAnimationFrame(function (n0) { t0 = n0; frame(n0); });
 
     /* ---------- 2) Yoco caché sous les débris ---------- */
     function stage2() {
