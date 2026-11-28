@@ -143,13 +143,13 @@
 
     // ------------------------------------------------------------ équipe
     fdc_list() {
-      return clone(this.fdc_t).sort((a, b) => (b.active - a.active) || (asciiLower(a.name) < asciiLower(b.name) ? -1 : asciiLower(a.name) > asciiLower(b.name) ? 1 : 0));
+      return clone(this.fdc_t).map((f) => Object.assign(f, { lang: f.lang === "en" ? "en" : "fr" })).sort((a, b) => (b.active - a.active) || (asciiLower(a.name) < asciiLower(b.name) ? -1 : asciiLower(a.name) > asciiLower(b.name) ? 1 : 0));
     }
     fdc_add(name) {
       name = (name || "").trim();
       if (!name) throw new UserError("Le nom est vide.");
       if (this.fdc_t.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new UserError(`« ${name} » existe déjà.`);
-      this.fdc_t.push({ id: this.nid("fdc"), name, active: 1, created: now() });
+      this.fdc_t.push({ id: this.nid("fdc"), name, active: 1, lang: "fr", created: now() });
       this.audit("fdc_add", name); this.commit();
     }
     fdc_rename(fid, name) {
@@ -158,6 +158,12 @@
       if (this.fdc_t.some((f) => f.name.toLowerCase() === name.toLowerCase() && f.id !== fid)) throw new UserError(`« ${name} » existe déjà.`);
       const f = this.fdc_t.find((x) => x.id === fid); if (f) f.name = name;
       this.audit("fdc_rename", `${fid} -> ${name}`); this.commit();
+    }
+    fdc_lang(fid, lang) {
+      if (lang !== "fr" && lang !== "en") throw new UserError("Langue inconnue (fr ou en).");
+      const f = this.fdc_t.find((x) => x.id === fid); if (!f) throw new UserError("Personne introuvable.");
+      f.lang = lang;
+      this.audit("fdc_lang", `${f.name} -> ${lang}`); this.commit();
     }
     fdc_active(fid, active) {
       const f = this.fdc_t.find((x) => x.id === fid); if (f) f.active = active ? 1 : 0;
@@ -536,6 +542,8 @@
       const row = this._plan_row(pid), data = jp(row.data);
       data.id = row.id; data.version = row.version; data.status = row.status; data.validated_at = row.validated_at;
       data.stats = this._stats(data);
+      const live = {}; for (const f of this.fdc_t) live[String(f.id)] = f.lang === "en" ? "en" : "fr";
+      data.langs = Object.assign({}, live, data.lang || {});      // langue des feuilles : choix actuel de chaque FDC (figé à la fin de journée)
       if (row.status === "proposal") {
         const [errs, warns] = this._check(data);
         data.errors = errs; data.warnings = warns.concat(data.gen_warnings || []);
@@ -564,6 +572,17 @@
       if (!data.fdc_ids.includes(toFdc)) throw new UserError("Cette personne n'est pas présente aujourd'hui.");
       data.assign[room] = toFdc; data.locks[room] = toFdc;
       this.audit("plan_move", `${data.date} ${room} -> ${toFdc}`);
+      this._write_data(pid, data); return this.plan_view(pid);
+    }
+    plan_move_many(pid, rooms, toFdc) {
+      const [row, data] = this._mutable_plan(pid);
+      toFdc = toInt(toFdc);
+      if (!Array.isArray(rooms) || !rooms.length) throw new UserError("Aucune chambre choisie.");
+      if (!data.fdc_ids.includes(toFdc)) throw new UserError("Cette personne n'est pas présente aujourd'hui.");
+      const list = [...new Set(rooms.map((r) => String(toInt(r))))];
+      for (const r of list) if (!(r in data.assign)) throw new UserError(`Chambre ${r} non attribuée dans cette répartition.`);
+      for (const r of list) { data.assign[r] = toFdc; data.locks[r] = toFdc; }
+      this.audit("plan_move", `${data.date} ${list.join(",")} -> ${toFdc}`);
       this._write_data(pid, data); return this.plan_view(pid);
     }
     plan_assign_unassigned(pid, room, toFdc) {
@@ -706,6 +725,7 @@
       const arch = { id: this.nid("archive"), date, created: now(), plan_id: v.id, label: `Journée du ${date}`, data: js(snap) };
       this.archive_t.push(arch);
       d.finished_at = now(); d.updated = now();
+      { const vr = this._plan_row(v.id), vd = jp(vr.data), lg = {}; for (const f of this.fdc_t) lg[String(f.id)] = f.lang === "en" ? "en" : "fr"; vd.lang = lg; vr.data = js(vd); }
       const nxt = Core.addDays(date, 1);
       const pres = keepTeam ? d.present_tomorrow.slice() : [];
       const exc = keepExcl ? this._excl_numbers(date) : [];
@@ -719,6 +739,7 @@
       const d = this._day_row(date);
       if (!d || !d.finished_at) throw new UserError("Cette journée n'est pas terminée.");
       d.finished_at = null; d.updated = now();
+      { const v = this.latest_validated(date); if (v) { const vr = this._plan_row(v.id), vd = jp(vr.data); delete vd.lang; vr.data = js(vd); } }
       this.audit("reopen", date); this.commit();
     }
     archives() {

@@ -86,6 +86,7 @@
         case "POST /api/settings": return c.set_settings(b);
         case "POST /api/fdc/add": c.fdc_add(need(b, "name")); return { fdc: c.fdc_list() };
         case "POST /api/fdc/rename": c.fdc_rename(I(need(b, "id")), need(b, "name")); return { fdc: c.fdc_list() };
+        case "POST /api/fdc/lang": c.fdc_lang(I(need(b, "id")), need(b, "lang")); return { fdc: c.fdc_list() };
         case "POST /api/fdc/active": c.fdc_active(I(need(b, "id")), need(b, "active")); return { fdc: c.fdc_list() };
         case "POST /api/bed": c.set_bed(need(b, "number"), need(b, "bed")); return { rooms: c.rooms() };
         case "POST /api/beds/confirm": c.confirm_beds(); return { rooms: c.rooms() };
@@ -116,6 +117,7 @@
         case "POST /api/import": return await this._import(q, raw);
         case "POST /api/plan/generate": return c.generate(need(b, "date"), b.reported, b.seed, !!b.keep_locks);
         case "POST /api/plan/move": return c.plan_move(I(need(b, "id")), need(b, "room"), need(b, "to"));
+        case "POST /api/plan/move_many": return c.plan_move_many(I(need(b, "id")), need(b, "rooms"), need(b, "to"));
         case "POST /api/plan/assign": return c.plan_assign_unassigned(I(need(b, "id")), need(b, "room"), need(b, "to"));
         case "POST /api/plan/report": return c.plan_set_report(I(need(b, "id")), need(b, "room"), !!need(b, "reported"));
         case "POST /api/plan/pc": return c.plan_set_pc(I(need(b, "id")), need(b, "fdc"));

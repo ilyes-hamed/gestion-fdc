@@ -155,10 +155,11 @@ function vTeam() {
     const nm = S.editFdc === f.id ? `<input type="text" id="ren" value="${h(f.name)}" data-id="${f.id}" style="width:170px"> <button class="btn sm p" data-act="renOk" data-id="${f.id}">OK</button> <button class="btn sm" data-act="renNo">Annuler</button>` : `<b>${h(f.name)}</b> ${f.active ? "" : '<span class="tag warn">désactivée</span>'}`;
     return `<tr><td>${nm}</td><td>${f.active ? `<button class="toggle ${today ? "on" : ""}" data-act="pres" data-k="today" data-id="${f.id}" ${ed ? "" : "disabled"}>${today ? "✓ Présente" : "Aujourd'hui"}</button>` : ""}</td>
       <td>${f.active ? `<button class="toggle tom ${tom ? "on" : ""}" data-act="pres" data-k="tomorrow" data-id="${f.id}">${tom ? "✓ Prévue" : "Demain"}</button>` : ""}</td>
+      <td><div class="seg" role="group" aria-label="Langue de la feuille"><button data-act="fdcLang" data-id="${f.id}" data-l="fr" class="${f.lang !== "en" ? "on" : ""}">FR</button><button data-act="fdcLang" data-id="${f.id}" data-l="en" class="${f.lang === "en" ? "on" : ""}">EN</button></div></td>
       <td class="right"><button class="btn sm" data-act="renStart" data-id="${f.id}">Renommer</button> <button class="btn sm ${f.active ? "d" : ""}" data-act="actv" data-id="${f.id}" data-v="${f.active ? 0 : 1}">${f.active ? "Désactiver" : "Réactiver"}</button></td></tr>`;
   }).join("");
-  return `<h1>Équipe</h1><p class="sub">La liste est permanente : vous ne ressaisissez jamais les noms. Cliquez sur les boutons pour indiquer qui travaille aujourd'hui et demain.</p>
-  <div class="card"><table class="team"><thead><tr><th>Nom</th><th>Aujourd'hui (${h(S.date)})</th><th>Demain</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="muted">Aucune personne. Ajoutez la première ci-dessous.</td></tr>`}</tbody></table>
+  return `<h1>Équipe</h1><p class="sub">La liste est permanente : vous ne ressaisissez jamais les noms. Cliquez sur les boutons pour indiquer qui travaille aujourd'hui et demain, et la langue de sa feuille (FR ou EN). Le choix est mémorisé pour chaque personne et modifiable quand vous voulez.</p>
+  <div class="card"><table class="team"><thead><tr><th>Nom</th><th>Aujourd'hui (${h(S.date)})</th><th>Demain</th><th>Feuille</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">Aucune personne. Ajoutez la première ci-dessous.</td></tr>`}</tbody></table>
   <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div></div>
   <p class="muted small">Désactiver une personne la retire des listes sans effacer son historique.</p>`;
 }
@@ -318,6 +319,19 @@ function statRow(st, f, name, plan, over) {
   const s = plan.stats[f];
   return `<tr class="${over ? "over" : ""}"><td><b>${h(name)}</b></td><td class="c num"><b>${s.rooms}</b></td><td class="c num hp">${s.twin}</td><td class="c num hp">${s.dbl}</td><td class="c num hp">${s.dep}</td><td class="c num hp">${s.rec}</td><td class="c">${s.pc ? '<span class="tag bad">PC +3</span>' : "—"}</td><td class="c num"><b>${s.units}</b></td><td class="c small">${s.floors.join(" · ")}</td></tr>`;
 }
+function mvPanel(p, names) {
+  const ids = p.fdc_ids;
+  if (!S.mv || S.mv.plan !== p.id) S.mv = { plan: p.id, from: ids[0], to: ids[1] !== undefined ? ids[1] : ids[0], sel: new Set() };
+  const m = S.mv; if (!ids.includes(m.from)) m.from = ids[0]; if (!ids.includes(m.to)) m.to = ids.find((x) => x !== m.from) || ids[0];
+  const mine = p.assign_by_fdc[m.from] || [];
+  const nsel = [...m.sel].filter((n) => mine.includes(n));
+  const opt = (v) => ids.map((f) => `<option value="${f}" ${v === f ? "selected" : ""}>${h(names[f])} (${p.assign_by_fdc[f].length})</option>`).join("");
+  return `<div class="card" id="mvpanel"><h2 style="margin-top:0">↔ Déplacer des chambres d'une personne à une autre</h2>
+   <p class="small muted" style="margin:0 0 10px">Choisissez qui donne, qui reçoit, cochez les chambres, puis touchez « Déplacer ». Les charges et les contrôles se recalculent tout de suite. Rien n'est définitif avant « Valider ».</p>
+   <div class="row"><label>De <select data-change="mvfrom">${opt(m.from)}</select></label><label>Vers <select data-change="mvto">${opt(m.to)}</select></label></div>
+   <div class="chips" style="margin-top:10px">${mine.map((n) => `<label class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}"><input type="checkbox" data-change="mvsel" data-n="${n}" ${m.sel.has(n) ? "checked" : ""}> ${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</label>`).join("") || '<span class="muted">Aucune chambre.</span>'}</div>
+   <div class="row" style="margin-top:10px"><button class="btn p" data-act="mvDo" ${nsel.length && m.from !== m.to ? "" : "disabled"}>Déplacer ${nsel.length || ""} chambre${nsel.length > 1 ? "s" : ""} → ${h(names[m.to])}</button>${m.from === m.to ? '<span class="small muted">Choisissez deux personnes différentes.</span>' : ""}</div></div>`;
+}
 function vResult() {
   const st = S.st, plan = st.plan, val = st.validated_plan, ed = st.editable;
   const p = plan || val;
@@ -328,12 +342,13 @@ function vResult() {
   const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
   const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
   const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span><span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span>
+    <label class="small">Feuille <select data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
     <label class="right small">Passe n° <input type="text" style="width:60px" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
     <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
     ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "tâches non précisées"}</p>` : ""}</div>`).join("");
   const projTom = p.forecast.rooms != null ? `<div class="card"><b>Demain (estimation, non contraignante)</b><p style="margin:6px 0 0">${p.forecast.rooms} prévues + ${p.reported.length} reportée(s) = <b>${p.forecast.rooms + p.reported.length}</b> chambres pour ${p.forecast.fdc.length} FDC${p.forecast.fdc.length ? ` (≈ ${((p.forecast.rooms + p.reported.length) / p.forecast.fdc.length).toFixed(1)} chambres par personne)` : ""}.</p></div>` : (p.reported.length ? `<div class="card"><b>Demain :</b> ${p.reported.length} chambre(s) reportée(s) s'ajouteront au travail prévu.</div>` : "");
   return `<h1>Répartition ${isProp ? "· proposition" : "· validée"} <span class="tag ${isProp ? "warn" : "ok"}">version ${p.version}</span></h1>
-  <p class="sub">${isProp ? "Examinez, déplacez des chambres (clic sur un numéro) puis validez. Rien n'est définitif avant la validation." : "Répartition validée le " + h(p.validated_at || "") + ". Elle est figée."}</p>
+  <p class="sub">${isProp ? "Examinez, puis déplacez des chambres si besoin (cadre « Déplacer des chambres » ci-dessous, ou clic sur un numéro) avant de valider. Rien n'est définitif avant la validation." : "Répartition validée le " + h(p.validated_at || "") + ". Elle est figée."}</p>
   ${p.errors.length ? `<div class="msg bad"><b>À corriger avant validation :</b><ul>${p.errors.map((e) => `<li>${h(e)}</li>`).join("")}</ul></div>` : ""}
   ${p.warnings.length ? `<div class="msg warn"><b>Avertissements :</b><ul>${p.warnings.map((e) => `<li>${h(e)}</li>`).join("")}</ul></div>` : ""}
   <div class="card"><table><thead><tr><th>FDC</th><th class="c">Chambres</th><th class="c">Twin</th><th class="c">DBL</th><th class="c">Départs</th><th class="c">Recouches</th><th class="c">PC</th><th class="c">Charge équiv.</th><th class="c">Étages</th></tr></thead><tbody>${rows}
@@ -341,6 +356,7 @@ function vResult() {
    <p class="small muted" style="margin:8px 0 0">Une Twin = 1 chambre. Le PC compte ${S.st.settings.pc_units} unités de charge (jamais affiché comme des chambres sur la feuille). Limite : ${cap} unités (${p.opts.strict ? "strict" : "flexible"}).</p></div>
   ${p.unassigned.length ? `<div class="msg bad"><b>Chambres non attribuées (${p.unassigned.length}) :</b> <div class="chips" style="margin-top:6px">${p.unassigned.map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}" ${isProp ? `data-act="unMenu" data-n="${n}"` : ""}>${n}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div><p class="small" style="margin:6px 0 0">Cliquez sur un numéro : reporter au lendemain, ou attribuer à quelqu'un.</p></div>` : ""}
   ${p.opts.pc_on && isProp ? `<div class="card row"><b>PC réalisé par :</b> <select data-change="planpc">${p.fdc_ids.map((f) => `<option value="${f}" ${p.pc_fdc === f ? "selected" : ""}>${h(names[f])}</option>`).join("")}</select><span class="small muted">Le recalcul des charges est immédiat.</span></div>` : ""}
+  ${isProp ? mvPanel(p, names) : ""}
   <h2>Détail par femme de chambre</h2>${lists}
   <h2>Chambres reportées au lendemain (${p.reported.length})</h2>
   <div class="card">${p.reported.length ? `<div class="chips">${p.reported.map((n) => `<span class="chip dep" ${isProp ? `data-act="repMenu" data-n="${n}"` : ""}>${n} ${p.ls[n] ? '<i>LS</i>' : ""} <small class="muted">${p.beds[n]}</small></span>`).join("")}</div>` : '<span class="muted">Aucune</span>'}${p.excluded.length ? `<div class="sep"></div><span class="small muted">Exclues (non comptées) : ${p.excluded.join(", ")}</span>` : ""}</div>
@@ -526,6 +542,12 @@ const A = {
     const p = await run(() => api("POST", "/api/plan/generate", { date: S.date }));
     if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
   },
+  async fdcLang(d) { await run(() => api("POST", "/api/fdc/lang", { id: +d.id, lang: d.l })); await reload(); },
+  async mvDo() {
+    const m = S.mv, p = S.st.plan, rooms = [...m.sel].filter((n) => (p.assign_by_fdc[m.from] || []).includes(n));
+    if (!rooms.length || m.from === m.to) return;
+    if (await run(() => api("POST", "/api/plan/move_many", { id: p.id, rooms, to: m.to }))) { m.sel = new Set(); await reload(); toast(`${rooms.length} chambre(s) déplacée(s).`); }
+  },
   roomMenu(d, el) {
     const n = +d.n, f = +d.f, p = S.st.plan, items = [];
     p.fdc_ids.filter((x) => x !== f).forEach((x) => items.push({ label: "→ " + p.fdc_names[x], fn: async () => { await run(() => api("POST", "/api/plan/move", { id: p.id, room: n, to: x })); await reload(); } }));
@@ -628,6 +650,10 @@ const CH = {
   async bedchk(el) { await run(() => api("POST", "/api/day/options", { date: S.date, bed_checked: el.checked })); await reload(); },
   async exchk(el) { await run(() => api("POST", "/api/day/options", { date: S.date, excl_checked: el.checked })); await reload(); },
   async passe(el) { const passe = {}; document.querySelectorAll("[data-change=passe]").forEach((i) => (passe[i.dataset.f] = i.value)); await run(() => api("POST", "/api/plan/passe", { id: S.st.plan.id, passe })); },
+  mvfrom(el) { S.mv.from = +el.value; S.mv.sel = new Set(); render(); },
+  mvto(el) { S.mv.to = +el.value; render(); },
+  mvsel(el) { const n = +el.dataset.n; el.checked ? S.mv.sel.add(n) : S.mv.sel.delete(n); render(); },
+  async fdclang(el) { await run(() => api("POST", "/api/fdc/lang", { id: +el.dataset.id, lang: el.value })); await reload(); },
   async planpc(el) { await run(() => api("POST", "/api/plan/pc", { id: S.st.plan.id, fdc: +el.value })); await reload(); },
 };
 document.addEventListener("click", (e) => {

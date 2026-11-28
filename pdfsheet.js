@@ -13,6 +13,21 @@
   const CHAUFFAGE = "Merci d'arrêter le chauffage/climatisation pendant l'aération des chambres - Penser à remettre en fonction le " +
     "chauffage/climatisation après le ménage s'il s'agit d'une recouche et s'assurer que la fenêtre est fermée - " +
     "Température de consigne été / hiver 19°";
+  // Textes de la feuille, par langue (fr = langue d'origine ; en = pour les personnes qui ne lisent pas le français)
+  const TXT = {
+    fr: { title: "FEUILLE DE TRAVAIL · FEMMES DE CHAMBRE", date: "DATE", passe: "PASSE n°", taken: "PASSE PRIS · NOM + SIGNATURE FEMME DE CHAMBRE",
+      stats: ["Chambres", "Départs", "Recouches", "Twin", "DBL"], pc: "+ PC", todo: "À FAIRE", rooms: "CHAMBRES À NETTOYER",
+      cols: ["N°", "LIT", "DEP", "REC", "ACTIONS", "COCHER", "REFUS / NPD"], found: "OBJETS TROUVÉS", tech: "PROBLÈME TECHNIQUE", no: "n° :",
+      pcTitle: "PC À EFFECTUER", pcNone: "(tâches PC non précisées)", heat: CHAUFFAGE, self: "AUTO-CONTRÔLE À RÉALISER", checks: AUTO_CONTROLE,
+      comment: "Commentaire :", returned: "PASSE RENDU · NOM + SIGNATURE GOUVERNANTE :", gen: "Généré le", foot: "Passer chaque chambre à l'auto-contrôle avant de la rendre" },
+    en: { title: "WORK SHEET · HOUSEKEEPING", date: "DATE", passe: "ROUND n°", taken: "ROUND TAKEN · HOUSEKEEPER NAME + SIGNATURE",
+      stats: ["Rooms", "Departures", "Stayovers", "Twin", "DBL"], pc: "+ PC", todo: "TO DO", rooms: "ROOMS TO CLEAN",
+      cols: ["ROOM", "BED", "DEP", "STAY", "ACTIONS", "DONE", "REFUSED / DND"], found: "LOST & FOUND ITEMS", tech: "TECHNICAL ISSUE", no: "room :",
+      pcTitle: "PC TO DO", pcNone: "(PC tasks not specified)",
+      heat: "Please switch off the heating/air-conditioning while airing the rooms - Remember to switch the heating/air-conditioning back on after cleaning if it is a stayover, and make sure the window is closed - Set temperature summer / winter 19°C",
+      self: "SELF-CHECK TO COMPLETE", checks: ["Smell", "Vacuumed", "Bed neatly made", "TV off", "Environment info / Towel change", "Welcome products in place", "Hair removed", "Toilets clean", "Thermostat position", "Light off"],
+      comment: "Comment :", returned: "ROUND RETURNED · HEAD HOUSEKEEPER NAME + SIGNATURE :", gen: "Generated on", foot: "Run the self-check on every room before handing it back" },
+  };
 
   function frDate(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -84,15 +99,16 @@
 
   function drawSheet(c, sh, hotel, generated) {
     const [W, H] = A4;
+    const L = TXT[sh.lang === "en" ? "en" : "fr"];
     const M = 10 * mm, x0 = M, x1 = W - M;
     let y = H - M;
     c.setFillColor(C.NAVY); c.rect(x0, y - 11 * mm, x1 - x0, 11 * mm, 1, 0);
-    T(c, x0 + 4 * mm, y - 7.3 * mm, "FEUILLE DE TRAVAIL · FEMMES DE CHAMBRE", 13, true, C.WHITE);
+    T(c, x0 + 4 * mm, y - 7.3 * mm, L.title, 13, true, C.WHITE);
     T(c, x1 - 4 * mm, y - 7.3 * mm, hotel, 9, false, C.WHITE, "r");
     y -= 11 * mm;
     let h = 14 * mm;
-    const cols = [[x0, 38 * mm, "DATE", frDate(sh.date), 12], [x0 + 38 * mm, 28 * mm, "PASSE n°", sh.passe || "", 12],
-      [x0 + 66 * mm, (x1 - x0) - 66 * mm, "PASSE PRIS · NOM + SIGNATURE FEMME DE CHAMBRE", sh.title, 15]];
+    const cols = [[x0, 38 * mm, L.date, frDate(sh.date), 12], [x0 + 38 * mm, 28 * mm, L.passe, sh.passe || "", 12],
+      [x0 + 66 * mm, (x1 - x0) - 66 * mm, L.taken, sh.title, 15]];
     for (const [cx, cw, lab, val, fs] of cols) {
       c.setStrokeColor(C.LINE); c.setFillColor(C.SOFT);
       c.rect(cx, y - h, cw, h, 0, 1);
@@ -103,7 +119,7 @@
     y -= h;
     const st = sh.stats;
     y -= 2.5 * mm;
-    const parts = [["Chambres", st.rooms], ["Départs", st.dep], ["Recouches", st.rec], ["Twin", st.twin], ["DBL", st.dbl]];
+    const parts = [[L.stats[0], st.rooms], [L.stats[1], st.dep], [L.stats[2], st.rec], [L.stats[3], st.twin], [L.stats[4], st.dbl]];
     const bw = (x1 - x0) / (parts.length + (sh.pc ? 1 : 0));
     parts.forEach(([lab, v], i) => {
       const bx = x0 + i * bw;
@@ -116,8 +132,8 @@
       const bx = x0 + parts.length * bw;
       c.setFillColor(C.ACCENT);
       c.roundRect(bx + 0.6 * mm, y - 9.5 * mm, bw - 1.2 * mm, 9.5 * mm, 1.5 * mm, 1, 0);
-      T(c, bx + bw / 2, y - 6.2 * mm, "+ PC", 13, true, C.WHITE, "c");
-      T(c, bx + bw / 2, y - 8.7 * mm, "À FAIRE", 5.5, true, C.WHITE, "c");
+      T(c, bx + bw / 2, y - 6.2 * mm, L.pc, 13, true, C.WHITE, "c");
+      T(c, bx + bw / 2, y - 8.7 * mm, L.todo, 5.5, true, C.WHITE, "c");
     }
     y -= 9.5 * mm;
     y -= 3 * mm;
@@ -131,10 +147,10 @@
     const headH = 8 * mm;
     let rh = Math.min(7.6 * mm, (avail - headH - 6 * mm) / nRows);
     rh = Math.max(rh, 4.6 * mm);
-    const cw = [17 * mm, 12 * mm, 12 * mm, 12 * mm, 41 * mm, leftW - (17 + 12 * 3 + 41) * mm];
-    const labels = ["N°", "LIT", "DEP", "REC", "ACTIONS", "COCHER"];
+    const cw = [17 * mm, 12 * mm, 12 * mm, 12 * mm, 26 * mm, 18 * mm, leftW - (17 + 12 * 3 + 26 + 18) * mm];
+    const labels = L.cols;
     c.setFillColor(C.NAVY); c.rect(x0, y - 6 * mm, leftW, 6 * mm, 1, 0);
-    T(c, x0 + leftW / 2, y - 4.2 * mm, "CHAMBRES À NETTOYER", 8.5, true, C.WHITE, "c");
+    T(c, x0 + leftW / 2, y - 4.2 * mm, L.rooms, 8.5, true, C.WHITE, "c");
     y -= 6 * mm;
     c.setFillColor(C.PEACH); c.rect(x0, y - headH + 2.5 * mm, leftW, headH - 2.5 * mm, 1, 0);
     let xx = x0;
@@ -171,32 +187,32 @@
       for (let i = 0; i < lines; i++) {
         const ly = ytop - 6 * mm - (i + 1) * step;
         c.line(rx, ly, rx + rw, ly);
-        T(c, rx + 2 * mm, ly + step / 2 - 1.2, "n° :", 7, false, C.GREY);
+        T(c, rx + 2 * mm, ly + step / 2 - 1.2, L.no, 7, false, C.GREY);
       }
     };
     const totalH = top - leftBottom, half = (totalH - 4 * mm) / 2;
-    box("OBJETS TROUVÉS", top, half);
-    box("PROBLÈME TECHNIQUE", top - half - 4 * mm, half);
+    box(L.found, top, half);
+    box(L.tech, top - half - 4 * mm, half);
     y = leftBottom - 3 * mm;
     if (sh.pc) {
       const tasks = sh.pc_tasks || [];
       c.setFillColor(C.PCBG); c.setStrokeColor(C.ACCENT); c.setLineWidth(1);
       c.roundRect(x0, y - pcH, x1 - x0, pcH, 1.5 * mm, 1, 1);
-      T(c, x0 + 3 * mm, y - 5 * mm, "PC À EFFECTUER", 9, true, C.ACCENT);
-      (tasks.length ? tasks : ["(tâches PC non précisées)"]).forEach((t, i) => {
+      T(c, x0 + 3 * mm, y - 5 * mm, L.pcTitle, 9, true, C.ACCENT);
+      (tasks.length ? tasks : [L.pcNone]).forEach((t, i) => {
         const ty = y - 5 * mm - (i + 1) * 5.2 * mm + 1.2 * mm;
         if (tasks.length) { c.setStrokeColor(C.BLACK); c.setLineWidth(0.6); c.rect(x0 + 4 * mm, ty - 0.4 * mm, 3.4 * mm, 3.4 * mm, 0, 1); }
         T(c, x0 + 10 * mm, ty, t, 9, false, C.BLACK);
       });
       y -= pcH + 3 * mm;
     }
-    wrapped(c, (x0 + x1) / 2, y - 3 * mm, x1 - x0, CHAUFFAGE, 6.8, false, C.BLACK, 8);
+    wrapped(c, (x0 + x1) / 2, y - 3 * mm, x1 - x0, L.heat, 6.8, false, C.BLACK, 8);
     y -= noteH;
     c.setFillColor(C.NAVY); c.rect(x0, y - 5 * mm, x1 - x0, 5 * mm, 1, 0);
-    T(c, (x0 + x1) / 2, y - 3.6 * mm, "AUTO-CONTRÔLE À RÉALISER", 8, true, C.WHITE, "c");
+    T(c, (x0 + x1) / 2, y - 3.6 * mm, L.self, 8, true, C.WHITE, "c");
     y -= 5 * mm;
     const perRow = 5, aw = (x1 - x0) / perRow, hh = 9 * mm, cm = 13 * mm;
-    AUTO_CONTROLE.forEach((lab, k) => {
+    L.checks.forEach((lab, k) => {
       const ax = x0 + (k % perRow) * aw, ay = y - Math.floor(k / perRow) * (hh + cm);
       c.setFillColor(C.PEACH); c.rect(ax, ay - hh, aw, hh, 1, 0);
       c.setStrokeColor(C.LINE); c.setLineWidth(0.4); c.rect(ax, ay - hh - cm, aw, hh + cm, 0, 1);
@@ -207,13 +223,13 @@
       c.rect(ax + aw - sq - 2.5 * mm, ay - hh / 2 - sq / 2, sq, sq, 1, 1);
       c.setFillColor(C.WHITE); c.setStrokeColor(C.LINE); c.setLineWidth(0.4);
       c.rect(ax + 1 * mm, ay - hh - cm + 1 * mm, aw - 2 * mm, cm - 1.6 * mm, 1, 1);
-      T(c, ax + 2.2 * mm, ay - hh - 3 * mm, "Commentaire :", 6, false, C.LIGHT);
+      T(c, ax + 2.2 * mm, ay - hh - 3 * mm, L.comment, 6, false, C.LIGHT);
     });
     y -= 2 * (hh + cm);
-    T(c, x0, M + 6.5 * mm - 4 * mm + 4 * mm, "PASSE RENDU · NOM + SIGNATURE GOUVERNANTE :", 7, true, C.NAVY);
+    T(c, x0, M + 6.5 * mm - 4 * mm + 4 * mm, L.returned, 7, true, C.NAVY);
     c.setStrokeColor(C.LINE); c.line(x0 + 66 * mm, M + 6.5 * mm, x1, M + 6.5 * mm);
-    T(c, x0, M + 1 * mm, `Généré le ${generated} · Gestion FDC`, 6, false, C.LIGHT);
-    T(c, x1, M + 1 * mm, "Passer chaque chambre à l'auto-contrôle avant de la rendre", 6, false, C.LIGHT, "r");
+    T(c, x0, M + 1 * mm, `${L.gen} ${generated} · Gestion FDC`, 6, false, C.LIGHT);
+    T(c, x1, M + 1 * mm, L.foot, 6, false, C.LIGHT, "r");
   }
 
   function buildSheets(plan, fdcNames) {
@@ -224,7 +240,8 @@
       const st = plan.stats[String(f)], pc = f === plan.pc_fdc;
       const name = plan.fdc_names[String(f)] !== undefined ? plan.fdc_names[String(f)] : (fdcNames[f] !== undefined ? fdcNames[f] : String(f));
       const title = `${name} # ${st.rooms}` + (pc ? " + PC" : "");
-      sheets.push({ fdc: f, name, title, date: plan.date, passe: (plan.passe || {})[String(f)] || "", rooms, stats: st, pc, pc_tasks: pc ? (plan.pc_tasks || []) : [] });
+      const lang = ((plan.langs || {})[String(f)]) === "en" ? "en" : "fr";
+      sheets.push({ fdc: f, name, title, lang, date: plan.date, passe: (plan.passe || {})[String(f)] || "", rooms, stats: st, pc, pc_tasks: pc ? (plan.pc_tasks || []) : [] });
     }
     return sheets;
   }
