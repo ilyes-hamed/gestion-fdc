@@ -1,5 +1,5 @@
 /* Service worker généré par build.py : met toute l'application en cache pour fonctionner sans Internet. */
-const CACHE = "gestion-fdc-fff067bfbc";
+const CACHE = "gestion-fdc-8abbc73a17";
 const ASSETS = ['./', 'api.js', 'app.js', 'boot.js', 'changelog.js', 'core.js', 'egg.js', 'engine.js', 'i18n.js', 'i18n_data.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'index.html', 'manifest.webmanifest', 'pdfsheet.js', 'pdftext.js', 'pyrandom.js', 'store.js', 'style.css', 'vendor/LICENSE_pdf-lib.md', 'vendor/LICENSE_pdfjs', 'vendor/pdf-lib.min.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/standard_fonts/FoxitFixed.pfb', 'vendor/standard_fonts/FoxitFixedBold.pfb', 'vendor/standard_fonts/FoxitSerif.pfb', 'vendor/standard_fonts/FoxitSerifBold.pfb', 'vendor/standard_fonts/LICENSE_FOXIT', 'vendor/standard_fonts/LICENSE_LIBERATION', 'vendor/standard_fonts/LiberationSans-Bold.ttf', 'vendor/standard_fonts/LiberationSans-BoldItalic.ttf', 'vendor/standard_fonts/LiberationSans-Italic.ttf', 'vendor/standard_fonts/LiberationSans-Regular.ttf', 'viewer.js'];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
