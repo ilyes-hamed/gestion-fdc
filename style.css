@@ -641,3 +641,24 @@ body.l-phone .datebox{flex:1 1 0}
 @media (max-height:790px){body:not(.l-tablet) #nav button{padding:7px 11px}body:not(.l-tablet) #side{gap:9px}}
 @media (max-height:700px){body:not(.l-tablet) .brand{display:none}body:not(.l-tablet) #side{padding:10px 12px;gap:7px}body:not(.l-tablet) #nav button{padding:5px 10px}body:not(.l-tablet) .setbtn{padding:6px 12px}body:not(.l-tablet) .navsep{margin:0}}
 @media (max-height:620px){body:not(.l-tablet) .ver{display:none}}
+/* secret du logo */
+#egg{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(10,16,30,.55),rgba(10,16,30,.8));opacity:0;transition:opacity .35s;padding:20px;overflow:hidden}
+#egg.on{opacity:1}
+#egg .egg-box{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;max-width:420px}
+#egg .egg-oops{font-size:30px;font-weight:800;color:#fff;letter-spacing:.02em;animation:eggwob 1.2s ease-in-out infinite}
+#egg .egg-btn{all:unset;box-sizing:border-box;cursor:pointer;background:linear-gradient(135deg,#ffd45a,#ff9e3d);color:#3a2300;font-weight:800;font-size:17px;line-height:1.35;padding:16px 22px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:eggpulse 1.4s ease-in-out infinite}
+#egg .egg-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#egg .egg-box.fixing{animation:eggspin 1.6s linear infinite;pointer-events:none}
+#egg .egg-box.fixing .egg-oops{display:none}
+#egg .egg-box.bravo{animation:eggpop .6s cubic-bezier(.3,1.6,.5,1) both}
+#egg .egg-ok{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:56px;font-weight:800;color:#fff;background:linear-gradient(135deg,#34d28b,#16a36a);box-shadow:0 0 0 10px rgba(52,210,139,.25),0 10px 30px rgba(0,0,0,.4);animation:eggbounce 1s ease-in-out infinite}
+#egg .egg-bravo{font-size:28px;font-weight:800;color:#fff}
+#egg .egg-sub{font-size:16px;color:#ffe9a8}
+#egg .egg-conf{position:absolute;bottom:-40px;font-style:normal;animation:eggrise linear forwards;pointer-events:none}
+@keyframes eggpulse{50%{transform:scale(1.045)}}
+@keyframes eggwob{50%{transform:rotate(-3deg) scale(1.06)}}
+@keyframes eggspin{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes eggpop{from{transform:scale(.3);opacity:0}}
+@keyframes eggbounce{50%{transform:translateY(-12px) scale(1.06)}}
+@keyframes eggrise{to{transform:translateY(-115vh) rotate(360deg);opacity:0}}
+html[data-motion=off] #egg,html[data-motion=off] #egg *{animation:none!important;transition:none!important}
