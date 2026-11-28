@@ -641,7 +641,3 @@ body.l-phone .datebox{flex:1 1 0}
 @media (max-height:790px){body:not(.l-tablet) #nav button{padding:7px 11px}body:not(.l-tablet) #side{gap:9px}}
 @media (max-height:700px){body:not(.l-tablet) .brand{display:none}body:not(.l-tablet) #side{padding:10px 12px;gap:7px}body:not(.l-tablet) #nav button{padding:5px 10px}body:not(.l-tablet) .setbtn{padding:6px 12px}body:not(.l-tablet) .navsep{margin:0}}
 @media (max-height:620px){body:not(.l-tablet) .ver{display:none}}
-/* logo officiel (médaillon rouge) */
-img.logo{background:none;box-shadow:0 4px 12px rgba(0,0,0,.3);border-radius:12px;object-fit:cover;display:block}
-body.l-phone img.logo{width:40px;height:40px}
-img.logo{width:44px!important;height:44px!important;max-width:none;padding:0!important;object-fit:contain;background:none!important;overflow:visible}
