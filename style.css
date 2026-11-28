@@ -603,3 +603,7 @@ body.l-phone #modebtn{min-width:0;max-width:112px}
 body.l-phone .modebar{min-width:0;flex:0 1 auto}
 body.l-phone .datebox{min-width:0;flex:1 1 auto}
 @media (min-width:371px) and (max-width:430px){body.l-phone #modebtn{max-width:96px}}
+
+#updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;display:flex;align-items:center;gap:12px;background:var(--pri);color:var(--priink);padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.35);font-weight:600;max-width:calc(100vw - 24px)}
+#updbar .btn{background:#fff;color:#1b2f4d;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;min-height:36px}
+body.l-phone #updbar{bottom:calc(84px + env(safe-area-inset-bottom))}

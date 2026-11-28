@@ -33,6 +33,17 @@
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installEvt = e; if (window.render && window.S && S.st && S.view === "settings") render(); });
   window.addEventListener("appinstalled", () => { window.__installEvt = null; });
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => { /* hors connexion impossible mais l'appli marche en ligne */ }); });
+    const hadController = !!navigator.serviceWorker.controller;      // faux à la toute première installation : rien à proposer
+    let first = !hadController;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (first) { first = false; return; }
+      window.__updateReady = true; window.dispatchEvent(new Event("fdc-update"));
+    });
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").then((reg) => {
+        // appli laissée ouverte (PC du travail) : on cherche une nouvelle version quand la fenêtre redevient visible
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+      }).catch(() => { /* hors connexion impossible mais l'appli marche en ligne */ });
+    });
   }
 })();

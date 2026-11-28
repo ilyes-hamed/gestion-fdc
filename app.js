@@ -897,4 +897,29 @@ async function init() {
   if (!navigator.webdriver && newsUnseen()) setTimeout(() => { if (!document.querySelector(".ov")) openNews(); }, 900);
 }
 window.addEventListener("error", (e) => toast("Erreur d'affichage : " + e.message, true));
+window.addEventListener("unhandledrejection", (e) => { const m = e.reason && e.reason.message ? e.reason.message : String(e.reason || "erreur"); toast("Erreur : " + m, true); });
+
+/* Mise à jour installée en arrière-plan : une barre propose de recharger (les données sont déjà enregistrées, rien n'est perdu) */
+function showUpdateBar() {
+  if (document.getElementById("updbar")) return;
+  const b = document.createElement("div"); b.id = "updbar"; b.setAttribute("role", "status");
+  b.innerHTML = `<span>✨</span><span>Une mise à jour est prête.</span><button class="btn" type="button">Recharger</button>`;
+  b.querySelector("button").addEventListener("click", () => location.reload());
+  document.body.appendChild(b);
+}
+window.addEventListener("fdc-update", showUpdateBar);
+if (window.__updateReady) showUpdateBar();
+
+/* Appli laissée ouverte d'un jour à l'autre : on passe à la date du jour (sauf si une autre date a été choisie à la main) */
+let lastToday = localToday();
+async function checkNewDay() {
+  const t = localToday();
+  if (t === lastToday) return;
+  const wasToday = S.date === lastToday; lastToday = t;
+  if (!wasToday || document.querySelector(".ov")) return;
+  S.date = t; $("#date").value = t; S.reportSel = new Set(); S.importInfo = null;
+  try { await reload(); toast("Nouvelle journée : la date a été mise à jour."); } catch (e) { /* non bloquant */ }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNewDay(); });
+window.addEventListener("focus", checkNewDay);
 init().catch((e) => { document.getElementById("main").innerHTML = `<div class="msg bad"><b>Impossible de démarrer.</b> ${h(e.message)}${/déjà ouverte/.test(e.message) ? "" : "<br><br>Vérifiez que le stockage du navigateur n'est pas bloqué (navigation privée, stockage désactivé), puis rouvrez l'application."}</div>`; });

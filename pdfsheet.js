@@ -66,7 +66,13 @@
     safe(s, bold) {                    // caractères hors police standard -> « ? » (comme un PDF classique sans police spéciale)
       const set = bold ? this.sets.bold : this.sets.reg;
       let out = "";
-      for (const ch of String(s)) out += set.has(ch.codePointAt(0)) ? ch : "?";
+      const alt = { "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ø": "o", "Ø": "O", "ı": "i", "ħ": "h", "Ħ": "H", "’": "'", "‘": "'", "“": '"', "”": '"', "…": "...", "\u00a0": " " };
+      for (const ch of String(s)) {
+        if (set.has(ch.codePointAt(0))) { out += ch; continue; }
+        // lettre accentuée absente de la police (ex. noms polonais : ą ć ę ń ś ź ż) -> lettre de base ; sinon « ? »
+        const base = alt[ch] || ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        out += base && [...base].every((b) => set.has(b.codePointAt(0))) ? base : "?";
+      }
       return out;
     }
     font(bold) { return bold ? this.fonts.bold : this.fonts.reg; }
@@ -109,7 +115,8 @@
     let y = H - M;
     c.setFillColor(C.NAVY); c.rect(x0, y - 11 * mm, x1 - x0, 11 * mm, 1, 0);
     T(c, x0 + 4 * mm, y - 7.3 * mm, L.title, 13, true, C.WHITE);
-    T(c, x1 - 4 * mm, y - 7.3 * mm, hotel, 9, false, C.WHITE, "r");
+    { let hs = hotel; while (hs.length > 4 && c.width(hs, 9, false) > 70 * mm) hs = hs.slice(0, -2); if (hs !== hotel) hs = hs.trimEnd() + "…";
+      T(c, x1 - 4 * mm, y - 7.3 * mm, hs, 9, false, C.WHITE, "r"); }
     y -= 11 * mm;
     let h = 14 * mm;
     const cols = [[x0, 38 * mm, L.date, frDate(sh.date), 12], [x0 + 38 * mm, 28 * mm, L.passe, sh.passe || "", 12],
@@ -145,13 +152,13 @@
     const leftW = 124 * mm, gap = 3 * mm, rx = x0 + leftW + gap, rw = x1 - rx, top = y;
     const rooms = sh.rooms;
     let pcH = 0;
-    if (sh.pc) { const tasks = sh.pc_tasks || []; pcH = (7 + 5.2 * Math.max(1, tasks.length)) * mm; }
+    if (sh.pc) { const tasks = sh.pc_tasks || []; pcH = (7 + 5.2 * Math.max(1, tasks.length > 4 ? Math.ceil(tasks.length / 2) : tasks.length)) * mm; }
     const autoH = 53 * mm, noteH = 9 * mm;
     const avail = top - (M + 6 * mm) - autoH - noteH - pcH - 5 * mm;
     const nRows = Math.max(18, rooms.length);
     const headH = 8 * mm;
     let rh = Math.min(7.6 * mm, (avail - headH - 6 * mm) / nRows);
-    rh = Math.max(rh, 4.6 * mm);
+    rh = Math.max(rh, 4.0 * mm);
     // ordre : COCHER · N° · LIT · DEP · REC · ACTIONS · REFUS / NPD (la case à cocher est au début de la ligne)
     const cw = [18 * mm, 17 * mm, 12 * mm, 12 * mm, 12 * mm, 26 * mm, leftW - (18 + 17 + 12 * 3 + 26) * mm];
     const labels = [L.cols[5], L.cols[0], L.cols[1], L.cols[2], L.cols[3], L.cols[4], L.cols[6]];
@@ -205,10 +212,15 @@
       c.setFillColor(C.PCBG); c.setStrokeColor(C.ACCENT); c.setLineWidth(1);
       c.roundRect(x0, y - pcH, x1 - x0, pcH, 1.5 * mm, 1, 1);
       T(c, x0 + 3 * mm, y - 5 * mm, L.pcTitle, 9, true, C.ACCENT);
-      (tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || t) : [L.pcNone]).forEach((t, i) => {
-        const ty = y - 5 * mm - (i + 1) * 5.2 * mm + 1.2 * mm;
-        if (tasks.length) { c.setStrokeColor(C.BLACK); c.setLineWidth(0.6); c.rect(x0 + 4 * mm, ty - 0.4 * mm, 3.4 * mm, 3.4 * mm, 0, 1); }
-        T(c, x0 + 10 * mm, ty, t, 9, false, C.BLACK);
+      const list = tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || t) : [L.pcNone];
+      const two = tasks.length > 4, rowsN = two ? Math.ceil(list.length / 2) : list.length, colW = (x1 - x0) / (two ? 2 : 1);
+      list.forEach((t, i) => {
+        const col = two ? Math.floor(i / rowsN) : 0, row = two ? i % rowsN : i;
+        const tx = x0 + col * colW, ty = y - 5 * mm - (row + 1) * 5.2 * mm + 1.2 * mm;
+        if (tasks.length) { c.setStrokeColor(C.BLACK); c.setLineWidth(0.6); c.rect(tx + 4 * mm, ty - 0.4 * mm, 3.4 * mm, 3.4 * mm, 0, 1); }
+        let fs = 9; const maxW = colW - 14 * mm;
+        while (fs > 6.2 && c.width(t, fs, false) > maxW) fs -= 0.3;
+        T(c, tx + 10 * mm, ty, t, fs, false, C.BLACK);
       });
       y -= pcH + 3 * mm;
     }
