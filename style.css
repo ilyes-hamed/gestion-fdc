@@ -466,3 +466,25 @@ body.l-tablet #helpbtn{padding:8px 12px}
 @media (min-width:371px) and (max-width:410px){body.l-phone #theme,body.l-phone #settingsbtn,body.l-phone #helpbtn{width:42px;height:42px}body.l-phone #side{gap:6px;padding:8px 8px}body.l-phone .datebox input{font-size:15px;padding:6px 6px;min-height:42px}}
 #helpbtn .q{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;font-weight:800;font-size:15px;line-height:1}
 body.l-phone #helpbtn .q{width:26px;height:26px;font-size:17px}
+
+/* bouton de mode (Simple / Avancé) + « ? » côte à côte dans la barre */
+.modebar{display:flex;align-items:center;gap:8px;flex:none}
+#modebtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;height:40px;border-radius:99px;background:rgba(255,255,255,.14);color:#e6eefb;font-weight:700;font-size:14px;white-space:nowrap}
+#modebtn:hover{background:rgba(255,255,255,.22)}
+#modebtn.sim{background:#fff;color:#1b2f4d}
+#modebtn .mi{font-size:15px;line-height:1}
+#helpbtn{box-sizing:border-box;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none;color:#e6eefb}
+#helpbtn:hover{background:rgba(255,255,255,.22)}
+#helpbtn .q{border:2px solid currentColor}
+body.l-phone .modebar{order:2;gap:6px}
+body.l-phone #modebtn{height:46px;padding:0 12px}
+body.l-phone #helpbtn{width:46px;height:46px;order:0}
+body.l-tablet #modebtn,body.l-tablet #helpbtn{height:38px}body.l-tablet #helpbtn{width:38px}
+@media (max-width:370px){body.l-phone #modebtn,body.l-phone #helpbtn{height:40px}body.l-phone #helpbtn{width:40px}body.l-phone #modebtn{padding:0 9px}body.l-phone #modebtn .mt{font-size:13px}}
+@media (min-width:371px) and (max-width:410px){body.l-phone #modebtn,body.l-phone #helpbtn{height:42px}body.l-phone #helpbtn{width:42px}body.l-phone #modebtn{padding:0 10px}}
+@media (max-width:340px){body.l-phone #modebtn .mt{display:none}body.l-phone #modebtn{padding:0;width:40px}}
+@media (max-width:430px){body.l-phone .brand{display:none}body.l-phone #modebtn .mi{display:none}}
+@media (max-width:400px){body.l-phone .datebox input{font-size:14px;padding:6px 4px}body.l-phone #side{gap:5px;padding:8px 6px}}
+@media (max-width:430px){body.l-phone .datebox input{font-size:14px;padding:6px 4px}body.l-phone #side{gap:5px;padding:8px 6px}}
+@media (max-width:340px){body.l-phone #theme,body.l-phone #settingsbtn,body.l-phone #helpbtn,body.l-phone #modebtn{width:38px;height:38px}body.l-phone #side{gap:4px;padding:8px 5px}body.l-phone .datebox input{font-size:13px;padding:6px 2px;min-height:40px}}
+@media (max-width:340px){body.l-phone #modebtn .mi{display:inline;font-size:18px;font-weight:800}}

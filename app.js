@@ -53,6 +53,7 @@ function renderNav() {
   const stat = navStatus();
   $("#nav").innerHTML = VIEWS.map(([k, l], i) => `<button data-act="go" data-v="${k}" class="${S.view === k ? "on" : ""}"><span class="n">${i + 1}</span>${h(l)}<span class="st">${stat[k] || ""}</span></button>`).join("");
   $("#settingsbtn").classList.toggle("on", S.view === "settings");
+  { const sim = getMode() === "simple", mb = $("#modebtn"); mb.dataset.m = sim ? "adv" : "simple"; mb.classList.toggle("sim", sim); mb.querySelector(".mt").textContent = sim ? "Simple" : "Avancé"; mb.title = mb.ariaLabel = sim ? "Mode Simple : toucher pour passer en Avancé" : "Mode Avancé : toucher pour passer en Simple"; }
   $("#hotel").textContent = st.settings.hotel;
   $("#ver").textContent = "Version " + st.settings.version + " · appli téléphone · données sur cet appareil";
   $("#datefr").textContent = frDate(S.date);
@@ -86,7 +87,7 @@ function render() {
     ? `<div class="msg info">✔ <b>Journée terminée et archivée</b> (${h(String(fin).replace("T", " "))}). Elle est protégée. <button class="btn sm" data-act="reopen">Rouvrir cette journée</button></div>`
     : `<div class="msg ok">🔒 <b>Journée validée.</b> Elle est protégée : rien ne la modifie. Pour la corriger, créez une nouvelle version depuis l'écran « Répartition ».</div>`;
   const back = getMode() === "simple" && !VIEWS_SIM.some((v) => v[0] === S.view) ? `<div class="backsimple"><button class="btn p" data-act="go" data-v="simple">⬅ Revenir à l'écran Simple</button></div>` : "";
-  m.innerHTML = back + banner + fn() + modeFoot();
+  m.innerHTML = back + banner + fn();
   m.scrollTop = top;
   afterRender();
 }
@@ -206,16 +207,12 @@ const HELP = [
   [
    "Simple : un seul écran guidé, idéal pour aller vite.",
    "Avancé : tous les écrans (équipe, import, étage 1, exclusions, préparation, reports, historique) et tous les réglages.",
-   "Changez de mode à tout moment avec les boutons Simple / Avancé tout en bas de l'écran.",
+   "Changez de mode à tout moment avec le bouton Simple / Avancé en haut de l'écran, à côté du ?.",
    "Le bouton « ? » en haut de l'écran est toujours là pour rouvrir cette aide."
   ]
  ]
 ];
 
-function modeFoot() {
-  const sim = getMode() === "simple";
-  return `<div class="modefoot"><div class="row" style="align-items:center"><span>Affichage :</span><div class="seg" role="group"><button data-act="setMode" data-m="simple" class="${sim ? "on" : ""}">Simple</button><button data-act="setMode" data-m="adv" class="${sim ? "" : "on"}">Avancé</button></div><button class="btn sm" data-act="help">❓ Comment ça marche ?</button></div><p class="small muted" style="margin:8px 0 0">Simple : un écran guidé, quelques touches. Avancé : tous les écrans et réglages.</p></div>`;
-}
 function vHelp() {
   return `<div class="row"><button class="btn" data-act="helpBack">← Retour</button></div><h1>Comment ça marche ?</h1><p class="sub">Touchez un titre pour l'ouvrir. Cette aide est toujours disponible avec le bouton ? en haut.</p>
   ${HELP.map(([t, ps], i) => `<details class="card helpd" ${i === 0 ? "open" : ""}><summary>${h(t)}</summary><div class="col" style="margin-top:8px">${ps.map((p) => `<p style="margin:0">${h(p)}</p>`).join("")}</div></details>`).join("")}`;

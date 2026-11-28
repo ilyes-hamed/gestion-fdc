@@ -152,8 +152,9 @@
     const headH = 8 * mm;
     let rh = Math.min(7.6 * mm, (avail - headH - 6 * mm) / nRows);
     rh = Math.max(rh, 4.6 * mm);
-    const cw = [17 * mm, 12 * mm, 12 * mm, 12 * mm, 26 * mm, 18 * mm, leftW - (17 + 12 * 3 + 26 + 18) * mm];
-    const labels = L.cols;
+    // ordre : COCHER · N° · LIT · DEP · REC · ACTIONS · REFUS / NPD (la case à cocher est au début de la ligne)
+    const cw = [18 * mm, 17 * mm, 12 * mm, 12 * mm, 12 * mm, 26 * mm, leftW - (18 + 17 + 12 * 3 + 26) * mm];
+    const labels = [L.cols[5], L.cols[0], L.cols[1], L.cols[2], L.cols[3], L.cols[4], L.cols[6]];
     c.setFillColor(C.NAVY); c.rect(x0, y - 6 * mm, leftW, 6 * mm, 1, 0);
     T(c, x0 + leftW / 2, y - 4.2 * mm, L.rooms, 8.5, true, C.WHITE, "c");
     y -= 6 * mm;
@@ -170,12 +171,12 @@
       if (i < rooms.length) {
         const r = rooms[i];
         const fs = rh > 6 * mm ? 11 : 9;
-        T(c, x0 + cw[0] / 2, ry + rh / 2 - fs * 0.17, String(r.number), fs, true, C.BLACK, "c");
+        T(c, x0 + cw[0] + cw[1] / 2, ry + rh / 2 - fs * 0.17, String(r.number), fs, true, C.BLACK, "c");
         const lit = r.bed === "TWIN" ? "TWIN" : "DBL";
-        T(c, x0 + cw[0] + cw[1] / 2, ry + rh / 2 - 1, lit, 6.5, r.bed === "TWIN", r.bed === "TWIN" ? C.ACCENT : C.GREY, "c");
-        const markX = x0 + cw[0] + cw[1] + (r.cat === "DEP" ? cw[2] / 2 : cw[2] + cw[3] / 2);
+        T(c, x0 + cw[0] + cw[1] + cw[2] / 2, ry + rh / 2 - 1, lit, 6.5, r.bed === "TWIN", r.bed === "TWIN" ? C.ACCENT : C.GREY, "c");
+        const markX = x0 + cw[0] + cw[1] + cw[2] + (r.cat === "DEP" ? cw[3] / 2 : cw[3] + cw[4] / 2);
         T(c, markX, ry + rh / 2 - 2, "x", 11, true, C.NAVY, "c");
-        const bx = x0 + cw.slice(0, 5).reduce((a, b) => a + b, 0) + cw[5] / 2;
+        const bx = x0 + cw[0] / 2;
         const s = Math.min(4.2 * mm, rh - 1.6 * mm);
         c.setStrokeColor(C.BLACK); c.setLineWidth(0.6);
         c.rect(bx - s / 2, ry + (rh - s) / 2, s, s, 0, 1);

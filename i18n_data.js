@@ -680,8 +680,11 @@
     ["Mode Simple ou Avancé", "Simple or Advanced mode", "Tryb Prosty lub Zaawansowany"],
     ["Simple : un seul écran guidé, idéal pour aller vite.", "Simple: a single guided screen, ideal to go fast.", "Prosty: jeden prowadzony ekran, idealny, by działać szybko."],
     ["Avancé : tous les écrans (équipe, import, étage §, exclusions, préparation, reports, historique) et tous les réglages.", "Advanced: all screens (team, import, floor §, exclusions, preparation, carry-overs, history) and all settings.", "Zaawansowany: wszystkie ekrany (zespół, import, piętro §, wykluczenia, przygotowanie, przeniesienia, historia) i wszystkie ustawienia."],
-    ["Changez de mode à tout moment avec les boutons Simple / Avancé tout en bas de l'écran.", "Switch mode at any time with the Simple / Advanced buttons at the very bottom of the screen.", "Zmieniaj tryb w każdej chwili przyciskami Prosty / Zaawansowany na samym dole ekranu."],
+    ["Changez de mode à tout moment avec le bouton Simple / Avancé en haut de l'écran, à côté du ?.", "Switch mode at any time with the Simple / Advanced button at the top of the screen, next to the ?.", "Zmieniaj tryb w każdej chwili przyciskiem Prosty / Zaawansowany u góry ekranu, obok ?."],
     ["Le bouton « ? » en haut de l'écran est toujours là pour rouvrir cette aide.", "The “?” button at the top of the screen is always there to reopen this help.", "Przycisk „?” u góry ekranu zawsze pozwala ponownie otworzyć tę pomoc."],
+    ["Mode Simple : toucher pour passer en Avancé", "Simple mode: tap to switch to Advanced", "Tryb Prosty: dotknij, aby przejść do Zaawansowanego"],
+    ["Mode Avancé : toucher pour passer en Simple", "Advanced mode: tap to switch to Simple", "Tryb Zaawansowany: dotknij, aby przejść do Prostego"],
+    ["Changer de mode d'affichage", "Change display mode", "Zmień tryb wyświetlania"],
   ];
   root.FDC_I18N_DATA = D;
   if (typeof module !== "undefined" && module.exports) module.exports = D;
