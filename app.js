@@ -7,11 +7,15 @@ const FLOORS = {
   2: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 214, 215, 216, 217, 218, 219, 220, 222],
   3: [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 314, 315, 316, 317, 318, 319, 320, 322],
 };
-const VIEWS = [
+const VIEWS_ADV = [
   ["home", "Journée"], ["team", "Équipe"], ["import", "Import"], ["beds", "Étage 1 · Twin/DBL"], ["excl", "Chambres exclues"],
   ["prep", "Préparation"], ["result", "Répartition"], ["sheets", "Feuilles & historique"],
 ];
-const S = { date: localToday(), view: "home", st: null, reportSel: new Set(), reports: null, editFdc: null, selSeed: null, importInfo: null, histSel: null, bk: null, audit: null, setTab: "appearance", archives: [], arch: null, manOpen: false };
+const VIEWS_SIM = [["simple", "Répartition du jour"], ["result", "Résultat"], ["sheets", "Feuilles"]];
+function getMode() { try { return localStorage.getItem("fdc-mode") === "simple" ? "simple" : "adv"; } catch (e) { return "adv"; } }
+let VIEWS = getMode() === "simple" ? VIEWS_SIM : VIEWS_ADV;
+function applyMode() { const m = getMode(); VIEWS = m === "simple" ? VIEWS_SIM : VIEWS_ADV; document.body.classList.toggle("mode-simple", m === "simple"); }
+const S = { date: localToday(), view: getMode() === "simple" ? "simple" : "home", st: null, reportSel: new Set(), reports: null, editFdc: null, selSeed: null, importInfo: null, histSel: null, bk: null, audit: null, setTab: "appearance", archives: [], arch: null, manOpen: false };
 
 function localToday() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function frDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(window.FDCI18N ? FDCI18N.locale() : "fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
@@ -55,6 +59,7 @@ function renderNav() {
 }
 function navStatus() {
   const st = S.st, d = st.day, r = {};
+  r.simple = st.plan || st.validated_plan ? "✓" : "";
   r.team = d.present_today.length ? "✓" : "";
   r.import = st.day_rooms.length ? "✓" : "";
   r.beds = st.rooms.some((x) => (x.floor === 1 || st.settings.floors23_edit) && (x.bed == null || !x.bed_confirmed || x.bed_dirty)) ? "!" : "✓";
@@ -75,12 +80,13 @@ function render() {
   renderNav();
   const m = $("#main"), top = m.scrollTop;
   m.classList.remove("vin"); if (S.lastView !== S.view) { void m.offsetWidth; m.classList.add("vin"); S.lastView = S.view; }
-  const fn = { home: vHome, team: vTeam, import: vImport, beds: vBeds, excl: vExcl, prep: vPrep, result: vResult, sheets: vSheets, settings: vSettings, archive: vArchive }[S.view] || vHome;
+  const fn = { home: vHome, team: vTeam, import: vImport, beds: vBeds, excl: vExcl, prep: vPrep, result: vResult, sheets: vSheets, settings: vSettings, archive: vArchive, simple: vSimple, help: vHelp }[S.view] || vHome;
   const fin = st.day.finished_at;
   const banner = S.view === "settings" || S.view === "archive" || st.editable ? "" : fin
     ? `<div class="msg info">✔ <b>Journée terminée et archivée</b> (${h(String(fin).replace("T", " "))}). Elle est protégée. <button class="btn sm" data-act="reopen">Rouvrir cette journée</button></div>`
     : `<div class="msg ok">🔒 <b>Journée validée.</b> Elle est protégée : rien ne la modifie. Pour la corriger, créez une nouvelle version depuis l'écran « Répartition ».</div>`;
-  m.innerHTML = banner + fn();
+  const back = getMode() === "simple" && !VIEWS_SIM.some((v) => v[0] === S.view) ? `<div class="backsimple"><button class="btn p" data-act="go" data-v="simple">⬅ Revenir à l'écran Simple</button></div>` : "";
+  m.innerHTML = back + banner + fn() + modeFoot();
   m.scrollTop = top;
   afterRender();
 }
@@ -90,10 +96,10 @@ function labelCells() {
     t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.children.length && !td.textContent.trim()) td.innerHTML = ""; if (!td.hasAttribute("data-l")) td.setAttribute("data-l", td.colSpan > 1 ? "" : (heads[i] || "")); }));
   });
 }
-const SHORT = { home: "Journée", team: "Équipe", import: "Import", beds: "Étage 1", excl: "Exclues", prep: "Prépa.", result: "Répart.", sheets: "Feuilles" };
+const SHORT = { simple: "Simple", home: "Journée", team: "Équipe", import: "Import", beds: "Étage 1", excl: "Exclues", prep: "Prépa.", result: "Répart.", sheets: "Feuilles" };
 function renderPbar() {
   const i = VIEWS.findIndex((v) => v[0] === S.view), cur = $("#pcur"), st = S.st ? navStatus() : {};
-  const name = i >= 0 ? VIEWS[i][1] : S.view === "settings" ? "Paramètres" : S.view === "archive" ? "Archive" : "Menu";
+  const name = i >= 0 ? VIEWS[i][1] : S.view === "settings" ? "Paramètres" : S.view === "archive" ? "Archive" : S.view === "help" ? "Comment ça marche ?" : "Menu";
   const dots = VIEWS.map(([k], j) => `<i class="${j === i ? "cur" : st[k] === "✓" ? "ok" : st[k] === "!" ? "warn" : ""}"></i>`).join("");
   cur.innerHTML = `<span class="dots">${dots}</span><b>${h(name)}</b><small>${i >= 0 ? `Étape ${i + 1}/${VIEWS.length} · toucher = menu` : "toucher = menu"}</small>`;
   const pv = VIEWS[i - 1], nx = VIEWS[i + 1];
@@ -145,6 +151,117 @@ function vHome() {
    ${step("", "7", "Feuilles PDF & historique", "Imprimer, exporter, retrouver une ancienne journée", "sheets", "Ouvrir")}
   </div>
   ${st.carry_in.length ? `<div class="msg info" style="margin-top:14px">📌 <b>${st.carry_in.length} chambre(s) reportée(s) d'un jour précédent :</b> ${st.carry_in.map((c) => c.number + (c.ls ? " (LS)" : "")).join(", ")}. Elles seront retrouvées à l'import.</div>` : ""}`;
+}
+
+
+/* ------------------------------------------------------------------ Mode Simple, aide, bascule */
+const HELP = [
+ [
+  "Les 5 gestes de la journée (mode Simple)",
+  [
+   "1. Touchez le prénom des femmes de chambre qui travaillent aujourd'hui. Pour ajouter quelqu'un de nouveau, écrivez son prénom puis touchez « Ajouter ».",
+   "2. Touchez « Choisir le fichier PDF » et prenez le fichier des chambres sales (Détails du ménage). L'application lit les chambres toute seule.",
+   "3. Choisissez Strict (jamais plus que la limite) ou Flexible (on peut dépasser, c'est signalé), puis dites si vous voulez le PC aujourd'hui.",
+   "4. Touchez « Générer la répartition ». Vous voyez le résultat : vous pouvez le vérifier, déplacer des chambres, puis le valider.",
+   "5. Une fois validée, touchez « Feuilles » pour imprimer ou enregistrer la feuille PDF de chaque femme de chambre."
+  ]
+ ],
+ [
+  "Comment l'application répartit les chambres",
+  [
+   "Chaque chambre compte pour 1. Le PC compte pour 3.",
+   "Le but est que chacune ait presque la même charge. L'application garde aussi la mémoire des jours précédents pour que ce soit équitable dans le temps.",
+   "L'étage 1 est distribué en premier, puis les étages 2 et 3 par blocs cohérents."
+  ]
+ ],
+ [
+  "Les règles à connaître",
+  [
+   "Twin ou DBL vient toujours de votre configuration (écran Étage 1), jamais du PDF.",
+   "Les étages 2 et 3 sont toujours DBL, sauf si vous activez l'option dans Paramètres › Règles.",
+   "Une chambre exclue n'est jamais attribuée ni comptée.",
+   "Seuls les départs (DEP) et les LS peuvent être reportés au lendemain, jamais une recouche.",
+   "En mode Strict, personne ne dépasse la limite d'unités."
+  ]
+ ],
+ [
+  "Après la répartition",
+  [
+   "Vérifiez les chambres de chaque personne. Pour en changer, utilisez le cadre « Déplacer des chambres » ou touchez un numéro.",
+   "Touchez « Valider » quand c'est bon : la répartition est alors protégée.",
+   "Dans « Feuilles », choisissez Imprimer ou Enregistrer. La langue de chaque feuille (FR ou EN) se règle dans l'équipe.",
+   "En fin de journée, touchez « Terminer la journée » : tout est archivé et sauvegardé."
+  ]
+ ],
+ [
+  "Si quelque chose bloque",
+  [
+   "Un message orange ou rouge explique ce qu'il reste à faire : suivez-le, le bouton Générer se débloque tout seul.",
+   "Rien n'est définitif avant la validation. Une journée validée peut être corrigée avec « Modifier (nouvelle version) ».",
+   "Les données sont gardées sur ce téléphone. Pensez à exporter une sauvegarde dans Paramètres › Sauvegardes."
+  ]
+ ],
+ [
+  "Mode Simple ou Avancé",
+  [
+   "Simple : un seul écran guidé, idéal pour aller vite.",
+   "Avancé : tous les écrans (équipe, import, étage 1, exclusions, préparation, reports, historique) et tous les réglages.",
+   "Changez de mode à tout moment avec les boutons Simple / Avancé tout en bas de l'écran.",
+   "Le bouton « ? » en haut de l'écran est toujours là pour rouvrir cette aide."
+  ]
+ ]
+];
+
+function modeFoot() {
+  const sim = getMode() === "simple";
+  return `<div class="modefoot"><div class="row" style="align-items:center"><span>Affichage :</span><div class="seg" role="group"><button data-act="setMode" data-m="simple" class="${sim ? "on" : ""}">Simple</button><button data-act="setMode" data-m="adv" class="${sim ? "" : "on"}">Avancé</button></div><button class="btn sm" data-act="help">❓ Comment ça marche ?</button></div><p class="small muted" style="margin:8px 0 0">Simple : un écran guidé, quelques touches. Avancé : tous les écrans et réglages.</p></div>`;
+}
+function vHelp() {
+  return `<div class="row"><button class="btn" data-act="helpBack">← Retour</button></div><h1>Comment ça marche ?</h1><p class="sub">Touchez un titre pour l'ouvrir. Cette aide est toujours disponible avec le bouton ? en haut.</p>
+  ${HELP.map(([t, ps], i) => `<details class="card helpd" ${i === 0 ? "open" : ""}><summary>${h(t)}</summary><div class="col" style="margin-top:8px">${ps.map((p) => `<p style="margin:0">${h(p)}</p>`).join("")}</div></details>`).join("")}`;
+}
+function vSimple() {
+  const st = S.st, d = st.day, ed = st.editable, rd = st.readiness, rooms = st.day_rooms, ex = st.exclusions, cap = st.settings.cap;
+  if (!ed) return `<h1>Répartition du jour</h1><div class="card"><div class="msg ok" style="margin:0 0 12px">${d.finished_at ? "✔ Journée terminée et archivée." : "Cette journée est déjà validée."}</div><div class="row"><button class="btn g big" data-act="go" data-v="result">Voir la répartition</button><button class="btn big" data-act="go" data-v="sheets">Feuilles</button></div></div>`;
+  const act = st.fdc.filter((f) => f.active), nP = d.present_today.length;
+  const no = (n, ok) => `<span class="stepno" ${ok ? 'style="background:var(--ok)"' : ""}>${ok ? "✓" : n}</span>`;
+  // 1. équipe
+  const s1 = `<div class="card"><div class="sh">${no(1, nP > 0)}<b>Qui travaille aujourd'hui ?</b></div><p class="small muted" style="margin:0 0 10px">Touchez les prénoms des personnes présentes.</p>
+   ${act.length ? `<div class="row" style="gap:8px">${act.map((f) => `<button class="toggle ${d.present_today.includes(f.id) ? "on" : ""}" data-act="pres" data-k="today" data-id="${f.id}">${d.present_today.includes(f.id) ? "✓ " : ""}${h(f.name)}</button>`).join("")}</div>` : `<p class="muted">Aucune personne dans la liste : ajoutez la première ci-dessous.</p>`}
+   <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div></div>`;
+  // 2. fichier
+  const cnt = { dep: 0, rec: 0, ls: 0 }; rooms.forEach((r) => { if (r.cat === "DEP") cnt.dep++; else if (r.cat === "REC") cnt.rec++; if (r.ls) cnt.ls++; });
+  const probs = rooms.filter((r) => r.cat == null || r.issues.some((i) => i[0] === "inconnue") || (r.issues.some((i) => ["doublon", "report_absent"].includes(i[0])) && !r.ack));
+  const info = S.importInfo;
+  const s2 = `<div class="card"><div class="sh">${no(2, rooms.length > 0 && !probs.length)}<b>Fichier des chambres sales</b></div>
+   ${rooms.length ? `<p style="margin:0 0 10px"><b>${rooms.length} chambres lues · ${cnt.dep} départs (dont ${cnt.ls} LS) · ${cnt.rec} recouches</b></p>` : `<p class="small muted" style="margin:0 0 10px">Choisissez le PDF « Détails du ménage » : l'application lit les chambres toute seule.</p>`}
+   <label class="btn ${rooms.length ? "" : "g"} big filebtn">${rooms.length ? "📥 Changer de fichier" : "📥 Choisir le fichier PDF"}<input type="file" id="file" accept=".pdf,application/pdf" hidden></label>
+   ${info && info.warnings && info.warnings.length ? info.warnings.map((w) => `<div class="msg warn" style="margin-top:10px">${h(w)}</div>`).join("") : ""}
+   ${probs.length ? `<div class="sep"></div><b class="small">Chambres à vérifier :</b>${probs.map((r) => `<div class="row" style="margin-top:8px;align-items:center"><b style="min-width:46px;font-size:18px">${r.number}</b>
+     ${r.cat == null ? `<select data-change="cat" data-n="${r.number}" style="width:auto"><option value="" selected>— DEP / REC —</option><option value="DEP">DEP</option><option value="REC">REC</option></select>` : ""}
+     ${r.issues.some((i) => ["doublon", "report_absent"].includes(i[0])) && !r.ack ? `<button class="btn sm g" data-act="ackRoom" data-n="${r.number}">Confirmer</button>` : ""}
+     <button class="btn sm d" data-act="rmRoom" data-n="${r.number}">Supprimer</button><span class="small">${issueBadges(r)}</span></div>`).join("")}` : ""}</div>`;
+  // 3. strict / flexible
+  const opt = (on, act, v, t, sub) => `<button class="bigopt ${on ? "on" : ""}" data-act="${act}" data-v="${v}" aria-pressed="${on}"><b>${on ? "✓ " : ""}${t}</b><small>${sub}</small></button>`;
+  const s3 = `<div class="card"><div class="sh">${no(3, true)}<b>Strict ou flexible ?</b></div><div class="optrow">${opt(d.strict, "simpleStrict", 1, "Strict", `Jamais plus de ${cap} unités par personne`)}${opt(!d.strict, "simpleStrict", 0, "Flexible", "On peut dépasser, c'est signalé")}</div></div>`;
+  // 4. PC
+  const s4 = `<div class="card"><div class="sh">${no(4, true)}<b>PC aujourd'hui ?</b></div><div class="optrow">${opt(!d.pc_on, "simplePc", 0, "Non, pas de PC", "")}${opt(d.pc_on, "simplePc", 1, "Oui, avec un PC", `${st.settings.pc_units} unités · l'application choisit qui le fait`)}</div>
+   ${d.pc_on ? `<p class="small muted" style="margin:10px 0 0">Tâches du PC : toutes les tâches habituelles (modifiables en mode Avancé).</p>` : ""}</div>`;
+  // 5. vérification + générer
+  const ctl = (r) => r.floor === 1 || st.settings.floors23_edit;
+  const bedsUnk = st.rooms.some((r) => ctl(r) && r.bed == null), bedsBad = st.rooms.some((r) => ctl(r) && (r.bed == null || !r.bed_confirmed || r.bed_dirty));
+  const exl = Object.keys(ex).map(Number).sort((a, b) => a - b);
+  const shown = rd.filter((p) => !["bed_check", "excl_check", "bed_dirty", "bed", "excl_ack"].includes(p.code));
+  const ready = rd.every((p) => p.code === "bed_check" || p.code === "excl_check");
+  const bedLine = bedsBad ? `<div class="msg warn" style="margin:0 0 10px"><b>Twin / DBL à confirmer</b><div class="row" style="margin-top:8px">${bedsUnk ? `<button class="btn" data-act="go" data-v="beds">Ouvrir l'étage 1</button>` : `<button class="btn g" data-act="bedsOk">✔ Tout confirmer tel quel</button><button class="btn" data-act="go" data-v="beds">Voir / modifier</button>`}</div></div>`
+    : `<div class="row" style="align-items:center;margin:0 0 10px"><span>✓ Twin / DBL du 1er étage : confirmés</span><button class="btn sm" data-act="go" data-v="beds">Voir / modifier</button></div>`;
+  const exLine = `<div class="row" style="align-items:center;margin:0 0 10px"><span>${exl.length ? "Chambres exclues :" : "Chambres exclues : aucune"}</span>${exl.map((n) => `<span class="room ex mini">${n}</span>`).join("")}<button class="btn sm" data-act="go" data-v="excl">Voir / modifier</button></div>`;
+  const s5 = `<div class="card"><div class="sh">${no(5, false)}<b>Vérification rapide</b></div>${bedLine}${exLine}${exPending()}
+   <p class="small muted" style="margin:0 0 10px">Reports au lendemain : aucun (tout est fait aujourd'hui). Pour choisir des reports, passez en mode Avancé.</p>
+   ${shown.length ? `<div class="msg bad" style="margin:0 0 10px"><b>Il reste à faire :</b><ul>${shown.map((p) => `<li>${h(p.msg)}</li>`).join("")}</ul></div>` : ""}
+   ${st.plan || st.validated_plan ? `<div class="msg info" style="margin:0 0 10px">Une répartition existe déjà pour cette journée. <button class="btn sm" data-act="go" data-v="result">Voir la répartition</button></div>` : ""}
+   <button class="btn g big" data-act="simpleGen" ${ready ? "" : "disabled"} style="width:100%">${st.plan ? "REFAIRE LA RÉPARTITION" : "GÉNÉRER LA RÉPARTITION"}</button></div>`;
+  return `<h1>Répartition du jour</h1><p class="sub"><b>${h(frDate(S.date))}</b></p><p class="sub">Quatre étapes, puis la répartition se fait toute seule.</p>${s1}${s2}${s3}${s4}${s5}`;
 }
 
 /* ------------------------------------------------------------------ 2. Équipe */
@@ -547,6 +664,20 @@ const A = {
     const p = await run(() => api("POST", "/api/plan/generate", { date: S.date }));
     if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
   },
+  setMode(d) { try { localStorage.setItem("fdc-mode", d.m === "simple" ? "simple" : "adv"); } catch (e) { /* non mémorisé */ } applyMode(); S.helpFrom = null; go(d.m === "simple" ? "simple" : "home"); },
+  help() { if (S.view !== "help") S.helpFrom = S.view; go("help"); },
+  helpBack() { go(S.helpFrom && S.helpFrom !== "help" ? S.helpFrom : getMode() === "simple" ? "simple" : "home"); },
+  async simpleStrict(d) { await run(() => api("POST", "/api/day/options", { date: S.date, strict: d.v === "1" })); await reload(); },
+  async simplePc(d) {
+    const on = d.v === "1", body = { date: S.date, pc_on: on };
+    if (on && !S.st.day.pc_tasks.length) body.pc_tasks = S.st.settings.pc_tasks;
+    await run(() => api("POST", "/api/day/options", body)); await reload();
+  },
+  async simpleGen() {
+    if (S.st.plan && !confirm("Une proposition est déjà en cours. La remplacer par une nouvelle ? (les déplacements manuels seront perdus)")) return;
+    const p = await run(async () => { await api("POST", "/api/day/options", { date: S.date, bed_checked: true, excl_checked: true }); return api("POST", "/api/plan/generate", { date: S.date }); });
+    if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
+  },
   uiLang(d) { FDCI18N.setLang(d.l); render(); },
   async fdcLang(d) { await run(() => api("POST", "/api/fdc/lang", { id: +d.id, lang: d.l })); await reload(); },
   async mvDo() {
@@ -700,6 +831,7 @@ window.addEventListener("resize", applyPrefs);
 
 /* ------------------------------------------------------------------ démarrage */
 async function init() {
+  applyMode();
   if (window.FDCI18N) FDCI18N.start();
   const di = $("#date");
   di.value = S.date;
