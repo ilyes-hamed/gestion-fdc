@@ -1,12 +1,12 @@
-/* Langue de l'application (français / English / Polski).
+/* Langue de l'application (français / English / Polski / Italiano).
    Le code de l'appli est écrit en français ; ce module traduit le texte AFFICHÉ (écrans, messages, boîtes de dialogue)
    à partir du dictionnaire i18n_data.js. Un texte absent du dictionnaire reste en français (jamais d'erreur).
-   Le choix de langue est mémorisé sur le téléphone. Les feuilles PDF ont leur propre langue (par personne, FR ou EN). */
+   Le choix de langue est mémorisé sur le téléphone. Les feuilles PDF ont leur propre langue (par personne, FR, EN ou IT). */
 (function (root) {
   "use strict";
-  const LANGS = [["fr", "Français"], ["en", "English"], ["pl", "Polski"]];
-  const LOCALE = { fr: "fr-FR", en: "en-GB", pl: "pl-PL" };
-  const IDX = { en: 1, pl: 2 };
+  const LANGS = [["fr", "Français"], ["en", "English"], ["pl", "Polski"], ["it", "Italiano"]];
+  const LOCALE = { fr: "fr-FR", en: "en-GB", pl: "pl-PL", it: "it-IT" };
+  const IDX = { en: 1, pl: 2, it: 3 };
   const NUM = /\d+(?:[.,]\d+)?/g;
   const NUMSRC = "(\\d+(?:[.,]\\d+)?)";
   let lang = "fr";

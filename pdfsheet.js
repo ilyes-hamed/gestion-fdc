@@ -19,6 +19,11 @@
     "Toilettes du bas (réception)": "Downstairs toilets (reception)", "Salle du petit-déjeuner : nettoyer et remettre en ordre": "Breakfast room: clean and tidy up",
     "Ascenseurs : nettoyer miroirs, sol et boutons": "Lifts: clean mirrors, floor and buttons", "Essuyer les surfaces et le mobilier du hall": "Wipe surfaces and furniture in the lobby",
     "Vitres et portes d'entrée": "Windows and entrance doors", "Poubelles intérieures": "Indoor bins", "Poubelles côté parking": "Bins on the car park side" };
+  const TASK_IT = {
+    "Nettoyer l'accueil (comptoir, sol, vitres)": "Pulire la reception (bancone, pavimento, vetri)", "Passer l'aspirateur (hall, couloirs, escaliers)": "Passare l'aspirapolvere (hall, corridoi, scale)",
+    "Toilettes du bas (réception)": "Toilette al piano terra (reception)", "Salle du petit-déjeuner : nettoyer et remettre en ordre": "Sala colazioni: pulire e rimettere in ordine",
+    "Ascenseurs : nettoyer miroirs, sol et boutons": "Ascensori: pulire specchi, pavimento e pulsanti", "Essuyer les surfaces et le mobilier du hall": "Spolverare superfici e arredi del hall",
+    "Vitres et portes d'entrée": "Vetri e porte d'ingresso", "Poubelles intérieures": "Cestini interni", "Poubelles côté parking": "Cestini lato parcheggio" };
   const TXT = {
     fr: { title: "FEUILLE DE TRAVAIL · FEMMES DE CHAMBRE", date: "DATE", passe: "PASSE n°", taken: "PASSE PRIS · NOM + SIGNATURE FEMME DE CHAMBRE",
       stats: ["Chambres", "Départs", "Recouches", "Twin", "DBL"], pc: "+ PC", todo: "À FAIRE", rooms: "CHAMBRES À NETTOYER",
@@ -32,6 +37,13 @@
       heat: "Please switch off the heating/air-conditioning while airing the rooms - Remember to switch the heating/air-conditioning back on after cleaning if it is a stayover, and make sure the window is closed - Set temperature summer / winter 19°C",
       self: "SELF-CHECK TO COMPLETE", checks: ["Smell", "Vacuumed", "Bed neatly made", "TV off", "Environment info / Towel change", "Welcome products in place", "Hair removed", "Toilets clean", "Thermostat position", "Light off"],
       comment: "Comment :", returned: "ROUND RETURNED · HEAD HOUSEKEEPER NAME + SIGNATURE :", gen: "Generated on", foot: "Run the self-check on every room before handing it back" },
+    it: { title: "FOGLIO DI LAVORO · CAMERIERE AI PIANI", date: "DATA", passe: "GIRO n°", taken: "GIRO PRESO · NOME + FIRMA CAMERIERA",
+      stats: ["Camere", "Partenze", "Fermate", "Twin", "DBL"], pc: "+ PC", todo: "DA FARE", rooms: "CAMERE DA PULIRE",
+      cols: ["N°", "LETTO", "DEP", "REC", "AZIONI", "SPUNTA", "RIFIUTO / DND"], found: "OGGETTI SMARRITI", tech: "PROBLEMA TECNICO", no: "n° :",
+      pcTitle: "PC DA SVOLGERE", pcNone: "(compiti PC non precisati)",
+      heat: "Si prega di spegnere il riscaldamento/condizionatore durante l'aerazione delle camere - Ricordarsi di riaccenderli dopo le pulizie se si tratta di una fermata e assicurarsi che la finestra sia chiusa - Temperatura impostata estate / inverno 19°",
+      self: "AUTOCONTROLLO DA ESEGUIRE", checks: ["Odore", "Aspirapolvere passato", "Letto in ordine", "TV spenta", "Info ambiente / Cambio asciugamani", "Prodotti di cortesia presenti", "Peli e capelli", "WC puliti", "Posizione del termostato", "Luce spenta"],
+      comment: "Commento :", returned: "GIRO CONSEGNATO · NOME + FIRMA GOVERNANTE :", gen: "Generato il", foot: "Eseguire l'autocontrollo di ogni camera prima di riconsegnarla" },
   };
 
   function frDate(iso) {
@@ -110,7 +122,7 @@
 
   function drawSheet(c, sh, hotel, generated) {
     const [W, H] = A4;
-    const L = TXT[sh.lang === "en" ? "en" : "fr"];
+    const L = TXT[sh.lang === "en" || sh.lang === "it" ? sh.lang : "fr"];
     const M = 10 * mm, x0 = M, x1 = W - M;
     let y = H - M;
     c.setFillColor(C.NAVY); c.rect(x0, y - 11 * mm, x1 - x0, 11 * mm, 1, 0);
@@ -212,7 +224,7 @@
       c.setFillColor(C.PCBG); c.setStrokeColor(C.ACCENT); c.setLineWidth(1);
       c.roundRect(x0, y - pcH, x1 - x0, pcH, 1.5 * mm, 1, 1);
       T(c, x0 + 3 * mm, y - 5 * mm, L.pcTitle, 9, true, C.ACCENT);
-      const list = tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || t) : [L.pcNone];
+      const list = tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || (sh.lang === "it" && TASK_IT[t]) || t) : [L.pcNone];
       const two = tasks.length > 4, rowsN = two ? Math.ceil(list.length / 2) : list.length, colW = (x1 - x0) / (two ? 2 : 1);
       list.forEach((t, i) => {
         const col = two ? Math.floor(i / rowsN) : 0, row = two ? i % rowsN : i;
@@ -258,7 +270,7 @@
       const st = plan.stats[String(f)], pc = f === plan.pc_fdc;
       const name = plan.fdc_names[String(f)] !== undefined ? plan.fdc_names[String(f)] : (fdcNames[f] !== undefined ? fdcNames[f] : String(f));
       const title = `${name} # ${st.rooms}` + (pc ? " + PC" : "");
-      const lang = ((plan.langs || {})[String(f)]) === "en" ? "en" : "fr";
+      const lg = (plan.langs || {})[String(f)], lang = lg === "en" || lg === "it" ? lg : "fr";
       sheets.push({ fdc: f, name, title, lang, date: plan.date, passe: (plan.passe || {})[String(f)] || "", rooms, stats: st, pc, pc_tasks: pc ? (plan.pc_tasks || []) : [] });
     }
     return sheets;

@@ -40,6 +40,7 @@
   const pyList = (a) => "[" + a.map(pyRepr).join(", ") + "]";
   const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
   const byNum = (a, b) => a.number - b.number;
+  const SL = (l) => (l === "en" || l === "it" ? l : "fr");      // langue d'une feuille : fr (défaut), en ou it
 
   class Core {
     constructor() {
@@ -160,7 +161,7 @@
 
     // ------------------------------------------------------------ équipe
     fdc_list() {
-      return clone(this.fdc_t).map((f) => Object.assign(f, { lang: f.lang === "en" ? "en" : "fr" })).sort((a, b) => (b.active - a.active) || (asciiLower(a.name) < asciiLower(b.name) ? -1 : asciiLower(a.name) > asciiLower(b.name) ? 1 : 0));
+      return clone(this.fdc_t).map((f) => Object.assign(f, { lang: SL(f.lang) })).sort((a, b) => (b.active - a.active) || (asciiLower(a.name) < asciiLower(b.name) ? -1 : asciiLower(a.name) > asciiLower(b.name) ? 1 : 0));
     }
     fdc_add(name) {
       name = (name || "").trim();
@@ -177,7 +178,7 @@
       this.audit("fdc_rename", `${fid} -> ${name}`); this.commit();
     }
     fdc_lang(fid, lang) {
-      if (lang !== "fr" && lang !== "en") throw new UserError("Langue inconnue (fr ou en).");
+      if (lang !== "fr" && lang !== "en" && lang !== "it") throw new UserError("Langue inconnue (fr, en ou it).");
       const f = this.fdc_t.find((x) => x.id === fid); if (!f) throw new UserError("Personne introuvable.");
       f.lang = lang;
       this.audit("fdc_lang", `${f.name} -> ${lang}`); this.commit();
@@ -570,7 +571,7 @@
       const row = this._plan_row(pid), data = jp(row.data);
       data.id = row.id; data.version = row.version; data.status = row.status; data.validated_at = row.validated_at;
       data.stats = this._stats(data);
-      const live = {}; for (const f of this.fdc_t) live[String(f.id)] = f.lang === "en" ? "en" : "fr";
+      const live = {}; for (const f of this.fdc_t) live[String(f.id)] = SL(f.lang);
       data.langs = Object.assign({}, live, data.lang || {});      // langue des feuilles : choix actuel de chaque FDC (figé à la fin de journée)
       if (row.status === "proposal") {
         const [errs, warns] = this._check(data);
@@ -753,7 +754,7 @@
       const arch = { id: this.nid("archive"), date, created: now(), plan_id: v.id, label: `Journée du ${date}`, data: js(snap) };
       this.archive_t.push(arch);
       d.finished_at = now(); d.updated = now();
-      { const vr = this._plan_row(v.id), vd = jp(vr.data), lg = {}; for (const f of this.fdc_t) lg[String(f.id)] = f.lang === "en" ? "en" : "fr"; vd.lang = lg; vr.data = js(vd); }
+      { const vr = this._plan_row(v.id), vd = jp(vr.data), lg = {}; for (const f of this.fdc_t) lg[String(f.id)] = SL(f.lang); vd.lang = lg; vr.data = js(vd); }
       const nxt = Core.addDays(date, 1);
       const pres = keepTeam ? d.present_tomorrow.slice() : [];
       const exc = keepExcl ? this._excl_numbers(date) : [];

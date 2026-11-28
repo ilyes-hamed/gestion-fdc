@@ -617,3 +617,27 @@ html[data-a-hover=off] .card:hover,html[data-a-hover=off] .btn:hover,html[data-a
 html[data-a-press=off] .btn:active,html[data-a-press=off] .toggle:active,html[data-a-press=off] .room:active,html[data-a-press=off] .chip:active,html[data-a-press=off] .seg button:active{transform:none!important}
 .anim-list.dis{opacity:.45}
 .anim-list.dis .seg button{cursor:not-allowed}
+
+/* sélecteur de langue : dans le vide du menu (ordinateur) ou en bas du menu ☰ (téléphone / tablette) */
+.langrow,#nav .navlang{display:flex;align-items:center;gap:3px;padding:4px;border-radius:99px;background:rgba(255,255,255,.1)}
+.langrow .lg-i,#nav .navlang .lg-i{padding:0 5px 0 8px;font-size:15px;line-height:1;flex:none}
+.langrow button,#nav .navlang button{all:unset;box-sizing:border-box;flex:1 1 0;min-width:0;text-align:center;cursor:pointer;font-size:12.5px;font-weight:800;letter-spacing:.03em;padding:7px 0;border-radius:99px;color:#d9e5f5}
+.langrow button:hover,#nav .navlang button:hover{background:rgba(255,255,255,.18)}
+.langrow button.on,#nav .navlang button.on{background:#fff;color:#1b2f4d}
+.langrow button:focus-visible,#nav .navlang button:focus-visible{outline:2px solid #9cc2ff;outline-offset:1px}
+#nav .navlang{display:none;margin:8px 4px 2px}
+body.l-tablet #nav .navlang{display:flex}
+body.l-tablet .langrow{display:none}
+body.l-tablet #nav .navlang button{padding:11px 0;min-height:44px}
+html[data-a-hover=on] #nav .navlang button:hover{transform:none}
+/* bouton de mode : jamais plus large que la place restante (EN / PL / IT sur petit téléphone) */
+@media (min-width:341px) and (max-width:410px){body.l-phone #modebtn{max-width:calc(100vw - 292px);padding:0 8px}body.l-phone #modebtn .mt{font-size:12px}}
+body.l-phone .datebox input{min-width:0;width:100%}
+body.l-phone .datebox{flex:1 1 0}
+@media (min-width:341px) and (max-width:410px){body.l-phone #modebtn{max-width:calc(100vw - 284px)}body.l-phone .datebox input{font-size:12.5px;padding:6px 2px}}
+@media (min-width:341px) and (max-width:360px){body.l-phone .datebox input{font-size:13px;padding:6px 2px}}
+@media (max-height:800px){.langrow{padding:3px}.langrow button{padding:5px 0}}
+@media (max-height:740px){.langrow .lg-i{display:none}}
+@media (max-height:790px){body:not(.l-tablet) #nav button{padding:7px 11px}body:not(.l-tablet) #side{gap:9px}}
+@media (max-height:700px){body:not(.l-tablet) .brand{display:none}body:not(.l-tablet) #side{padding:10px 12px;gap:7px}body:not(.l-tablet) #nav button{padding:5px 10px}body:not(.l-tablet) .setbtn{padding:6px 12px}body:not(.l-tablet) .navsep{margin:0}}
+@media (max-height:620px){body:not(.l-tablet) .ver{display:none}}
