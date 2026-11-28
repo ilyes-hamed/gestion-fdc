@@ -193,7 +193,7 @@ const HELP = [
   [
    "Vérifiez les chambres de chaque personne. Pour en changer, utilisez le cadre « Déplacer des chambres » ou touchez un numéro.",
    "Touchez « Valider » quand c'est bon : la répartition est alors protégée.",
-   "Dans « Feuilles », choisissez Imprimer ou Enregistrer. La langue de chaque feuille (FR, EN ou IT) se règle dans l'équipe.",
+   "Dans « Feuilles », choisissez Imprimer ou Enregistrer. La langue de chaque feuille (FR ou EN) se règle dans l'équipe.",
    "En fin de journée, touchez « Terminer la journée » : tout est archivé et sauvegardé."
   ]
  ],
@@ -272,10 +272,10 @@ function vTeam() {
     const nm = S.editFdc === f.id ? `<input type="text" id="ren" value="${h(f.name)}" data-id="${f.id}" style="width:170px"> <button class="btn sm p" data-act="renOk" data-id="${f.id}">OK</button> <button class="btn sm" data-act="renNo">Annuler</button>` : `<b>${h(f.name)}</b> ${f.active ? "" : '<span class="tag warn">désactivée</span>'}`;
     return `<tr><td>${nm}</td><td>${f.active ? `<button class="toggle ${today ? "on" : ""}" data-act="pres" data-k="today" data-id="${f.id}" ${ed ? "" : "disabled"}>${today ? "✓ Présente" : "Aujourd'hui"}</button>` : ""}</td>
       <td>${f.active ? `<button class="toggle tom ${tom ? "on" : ""}" data-act="pres" data-k="tomorrow" data-id="${f.id}">${tom ? "✓ Prévue" : "Demain"}</button>` : ""}</td>
-      <td><div class="seg" role="group" aria-label="Langue de la feuille"><button data-act="fdcLang" data-id="${f.id}" data-l="fr" class="${f.lang !== "en" && f.lang !== "it" ? "on" : ""}">FR</button><button data-act="fdcLang" data-id="${f.id}" data-l="en" class="${f.lang === "en" ? "on" : ""}">EN</button><button data-act="fdcLang" data-id="${f.id}" data-l="it" class="${f.lang === "it" ? "on" : ""}">IT</button></div></td>
+      <td><div class="seg" role="group" aria-label="Langue de la feuille"><button data-act="fdcLang" data-id="${f.id}" data-l="fr" class="${f.lang !== "en" ? "on" : ""}">FR</button><button data-act="fdcLang" data-id="${f.id}" data-l="en" class="${f.lang === "en" ? "on" : ""}">EN</button></div></td>
       <td class="right"><button class="btn sm" data-act="renStart" data-id="${f.id}">Renommer</button> <button class="btn sm ${f.active ? "d" : ""}" data-act="actv" data-id="${f.id}" data-v="${f.active ? 0 : 1}">${f.active ? "Désactiver" : "Réactiver"}</button></td></tr>`;
   }).join("");
-  return `<h1>Équipe</h1><p class="sub">La liste est permanente : vous ne ressaisissez jamais les noms. Cliquez sur les boutons pour indiquer qui travaille aujourd'hui et demain, et la langue de sa feuille (FR, EN ou IT). Le choix est mémorisé pour chaque personne et modifiable quand vous voulez.</p>
+  return `<h1>Équipe</h1><p class="sub">La liste est permanente : vous ne ressaisissez jamais les noms. Cliquez sur les boutons pour indiquer qui travaille aujourd'hui et demain, et la langue de sa feuille (FR ou EN). Le choix est mémorisé pour chaque personne et modifiable quand vous voulez.</p>
   <div class="card"><table class="team"><thead><tr><th>Nom</th><th>Aujourd'hui (${h(S.date)})</th><th>Demain</th><th>Feuille</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">Aucune personne. Ajoutez la première ci-dessous.</td></tr>`}</tbody></table>
   <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div></div>
   <p class="muted small">Désactiver une personne la retire des listes sans effacer son historique.</p>`;
@@ -462,7 +462,7 @@ function vResult() {
   const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
   const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
   const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span></div>
-    <div class="ctl-row"><label class="small">Feuille <select class="mini" data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" && p.langs[f] !== "it" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option><option value="it" ${p.langs[f] === "it" ? "selected" : ""}>Italiano</option></select></label>
+    <div class="ctl-row"><label class="small">Feuille <select class="mini" data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
     <label class="small">Passe n° <input class="mini" type="text" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
     <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
     ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "tâches non précisées"}</p>` : ""}</div>`).join("");

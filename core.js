@@ -40,7 +40,7 @@
   const pyList = (a) => "[" + a.map(pyRepr).join(", ") + "]";
   const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
   const byNum = (a, b) => a.number - b.number;
-  const SL = (l) => (l === "en" || l === "it" ? l : "fr");      // langue d'une feuille : fr (défaut), en ou it
+  const SL = (l) => (l === "en" ? l : "fr");      // langue d'une feuille : fr (défaut) ou en
 
   class Core {
     constructor() {
@@ -178,7 +178,7 @@
       this.audit("fdc_rename", `${fid} -> ${name}`); this.commit();
     }
     fdc_lang(fid, lang) {
-      if (lang !== "fr" && lang !== "en" && lang !== "it") throw new UserError("Langue inconnue (fr, en ou it).");
+      if (lang !== "fr" && lang !== "en") throw new UserError("Langue inconnue (fr ou en).");
       const f = this.fdc_t.find((x) => x.id === fid); if (!f) throw new UserError("Personne introuvable.");
       f.lang = lang;
       this.audit("fdc_lang", `${f.name} -> ${lang}`); this.commit();

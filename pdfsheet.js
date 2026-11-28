@@ -122,7 +122,7 @@
 
   function drawSheet(c, sh, hotel, generated) {
     const [W, H] = A4;
-    const L = TXT[sh.lang === "en" || sh.lang === "it" ? sh.lang : "fr"];
+    const L = TXT[sh.lang === "en" ? "en" : "fr"];
     const M = 10 * mm, x0 = M, x1 = W - M;
     let y = H - M;
     c.setFillColor(C.NAVY); c.rect(x0, y - 11 * mm, x1 - x0, 11 * mm, 1, 0);
@@ -224,7 +224,7 @@
       c.setFillColor(C.PCBG); c.setStrokeColor(C.ACCENT); c.setLineWidth(1);
       c.roundRect(x0, y - pcH, x1 - x0, pcH, 1.5 * mm, 1, 1);
       T(c, x0 + 3 * mm, y - 5 * mm, L.pcTitle, 9, true, C.ACCENT);
-      const list = tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || (sh.lang === "it" && TASK_IT[t]) || t) : [L.pcNone];
+      const list = tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || t) : [L.pcNone];
       const two = tasks.length > 4, rowsN = two ? Math.ceil(list.length / 2) : list.length, colW = (x1 - x0) / (two ? 2 : 1);
       list.forEach((t, i) => {
         const col = two ? Math.floor(i / rowsN) : 0, row = two ? i % rowsN : i;
@@ -270,7 +270,7 @@
       const st = plan.stats[String(f)], pc = f === plan.pc_fdc;
       const name = plan.fdc_names[String(f)] !== undefined ? plan.fdc_names[String(f)] : (fdcNames[f] !== undefined ? fdcNames[f] : String(f));
       const title = `${name} # ${st.rooms}` + (pc ? " + PC" : "");
-      const lg = (plan.langs || {})[String(f)], lang = lg === "en" || lg === "it" ? lg : "fr";
+      const lg = (plan.langs || {})[String(f)], lang = lg === "en" ? "en" : "fr";
       sheets.push({ fdc: f, name, title, lang, date: plan.date, passe: (plan.passe || {})[String(f)] || "", rooms, stats: st, pc, pc_tasks: pc ? (plan.pc_tasks || []) : [] });
     }
     return sheets;
