@@ -56,7 +56,7 @@
           try { await this.persist(); this.persistError = null; }
           catch (e) {
             this.persistError = e;
-            return { status: 507, body: { error: "Enregistrement impossible sur le téléphone (espace plein ou stockage bloqué). Libérez de la place puis recommencez : " + (e && e.message || e) } };
+            return { status: 507, body: { error: "Enregistrement impossible sur cet appareil (espace plein ou stockage bloqué). Libérez de la place puis recommencez : " + (e && e.message || e) } };
           }
           return { status: 200, body: out };
         } catch (e) {

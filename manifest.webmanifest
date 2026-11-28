@@ -1,7 +1,7 @@
 {
   "name": "Gestion FDC",
   "short_name": "Gestion FDC",
-  "description": "Répartition équitable des chambres entre les femmes de chambre — fonctionne sans Internet, données sur le téléphone.",
+  "description": "Répartition équitable des chambres entre les femmes de chambre — fonctionne sans Internet, données sur l'appareil.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

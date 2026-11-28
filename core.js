@@ -107,7 +107,7 @@
       return { cap: parseInt(s.cap, 10), margin_pct: parseFloat(s.margin_pct), margin_min: parseInt(s.margin_min, 10),
         pc_tasks: jp(s.pc_tasks), passe_mode: s.passe_mode, hotel: s.hotel, pc_units: E.PC_UNITS, version: E.VERSION,
         default_strict: s.default_strict === "1", floors23_edit: s.floors23_edit === "1", backup_on_start: s.backup_on_start === "1", keep_backups: parseInt(s.keep_backups, 10),
-        data_dir: "Mémoire de ce téléphone (application installée)" };
+        data_dir: "Mémoire de cet appareil (application installée)" };
     }
     set_settings(d) {
       if ("cap" in d) {

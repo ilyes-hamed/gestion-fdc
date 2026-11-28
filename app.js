@@ -51,11 +51,12 @@ async function reload() {
 function renderNav() {
   const st = S.st; if (!st) return;
   const stat = navStatus();
-  $("#nav").innerHTML = VIEWS.map(([k, l], i) => `<button data-act="go" data-v="${k}" class="${S.view === k ? "on" : ""}"><span class="n">${i + 1}</span>${h(l)}<span class="st">${stat[k] || ""}</span></button>`).join("");
+  $("#nav").innerHTML = VIEWS.map(([k, l], i) => `<button data-act="go" data-v="${k}" class="${S.view === k ? "on" : ""}"><span class="n">${i + 1}</span>${h(l)}<span class="st">${stat[k] || ""}</span></button>`).join("") + `<button class="navnews" data-act="news"><span class="n">✨</span>Nouveautés<span class="st"><i class="ndot" ${newsUnseen() ? "" : "hidden"}></i></span></button>`;
   $("#settingsbtn").classList.toggle("on", S.view === "settings");
   { const sim = getMode() === "simple", mb = $("#modebtn"); mb.dataset.m = sim ? "adv" : "simple"; mb.classList.toggle("sim", sim); mb.querySelector(".mt").textContent = sim ? "Simple" : "Avancé"; mb.title = mb.ariaLabel = sim ? "Mode Simple : toucher pour passer en Avancé" : "Mode Avancé : toucher pour passer en Simple"; }
   $("#hotel").textContent = st.settings.hotel;
-  $("#ver").textContent = "Version " + st.settings.version + " · appli téléphone · données sur cet appareil";
+  $("#ver").innerHTML = `<span data-notr>v${h(st.settings.version)}</span> · <span>Mise à jour ${FDC_NEWS[0].n}</span> · <span>Données sur cet appareil</span>`;
+  newsDot();
   $("#datefr").textContent = frDate(S.date);
 }
 function navStatus() {
@@ -199,7 +200,7 @@ const HELP = [
   [
    "Un message orange ou rouge explique ce qu'il reste à faire : suivez-le, le bouton Générer se débloque tout seul.",
    "Rien n'est définitif avant la validation. Une journée validée peut être corrigée avec « Modifier (nouvelle version) ».",
-   "Les données sont gardées sur ce téléphone. Pensez à exporter une sauvegarde dans Paramètres › Sauvegardes."
+   "Les données sont gardées sur cet appareil. Pensez à exporter une sauvegarde dans Paramètres › Sauvegardes."
   ]
  ],
  [
@@ -314,7 +315,7 @@ function vImport() {
       <td class="right" style="white-space:nowrap">${needAck && ed ? `<button class="btn sm g" data-act="ackRoom" data-n="${r.number}">Confirmer</button> ` : ""}${ed ? `<button class="btn sm d" data-act="rmRoom" data-n="${r.number}">Supprimer</button>` : ""}</td></tr>`;
   }).join("");
   return `<h1>Import du fichier quotidien</h1><p class="sub">Importez le PDF « Détails du ménage ». Les mentions Twin/DBL du fichier sont <b>ignorées</b> : seule votre configuration de l'écran « Étage 1 » compte.</p>
-  ${ed ? `<div class="drop" id="drop"><p class="dd"><b>Glissez le PDF ici</b> ou</p><input type="file" id="file" accept=".pdf,application/pdf"> </div>` : ""}
+  ${ed ? `<div class="drop" id="drop"><p class="dd"><b>Glissez le PDF ici</b> ou</p><label class="btn g big filebtn">📥 Choisir le fichier PDF<input type="file" id="file" accept=".pdf,application/pdf" hidden></label></div>` : ""}
   ${info && info.warnings && info.warnings.length ? info.warnings.map((w) => `<div class="msg warn" style="margin-top:12px">${h(w)}</div>`).join("") : ""}
   ${st.carry_in.length ? `<div class="msg info" style="margin-top:12px">📌 Reportée(s) d'un jour précédent : <b>${st.carry_in.map((c) => c.number + (c.ls ? " (LS)" : "")).join(", ")}</b>. Elles sont comptées une seule fois, même si elles figurent aussi dans le fichier du jour.${ed && st.carry_in.some((c) => !present.has(c.number)) ? ` <button class="btn sm p" data-act="applyCarry">Ajouter celles qui manquent à la liste</button>` : ""}</div>` : ""}
   ${rooms.length ? `<h2>Chambres détectées</h2>
@@ -415,7 +416,7 @@ function vPrep() {
     ${d.pc_on ? `<label class="right">Réalisé par : <select data-change="pcfdc" ${ed ? "" : "disabled"}><option value="">Laisser l'application proposer</option>${present.map((i) => `<option value="${i}" ${d.pc_fdc === i ? "selected" : ""}>${h(names[i])}</option>`).join("")}</select></label>` : ""}</div>
    ${d.pc_on ? `<div class="col" style="margin-top:8px">${st.settings.pc_tasks.map((t) => `<label><input type="checkbox" data-change="pctask" data-t="${h(t)}" ${d.pc_tasks.includes(t) ? "checked" : ""} ${ed ? "" : "disabled"}> ${h(t)}</label>`).join("")}</div>` : ""}
    ${present.length ? `<div class="sep"></div><div class="col"><b>Étage prioritaire <span class="muted" style="font-weight:400">(facultatif)</span></b><span class="small muted">L'appli essaie de donner à cette personne des chambres de l'étage choisi. Le nombre de chambres reste équitable et la limite est respectée.</span>
-    ${present.map((i) => { const v = (d.floor_pref || {})[i]; return `<label>${h(names[i])} <select data-change="fpref" data-id="${i}" ${ed ? "" : "disabled"}><option value="">Aucun</option>${[1, 2, 3].map((n) => `<option value="${n}" ${v === n ? "selected" : ""}>${n === 1 ? "1er étage" : n + "e étage"}</option>`).join("")}</select></label>`; }).join("")}</div>` : ""}
+    <div class="fpgrid">${present.map((i) => { const v = (d.floor_pref || {})[i]; return `<label>${h(names[i])} <select data-change="fpref" data-id="${i}" ${ed ? "" : "disabled"}><option value="">Aucun</option>${[1, 2, 3].map((n) => `<option value="${n}" ${v === n ? "selected" : ""}>${n === 1 ? "1er étage" : n + "e étage"}</option>`).join("")}</select></label>`; }).join("")}</div></div>` : ""}
   </div>
   <h2>Demain (estimation, facultatif)</h2><div class="card">
    <div class="row"><label>FDC prévues demain : <b>${d.present_tomorrow.length}</b></label> <button class="btn sm" data-act="go" data-v="team">modifier</button>
@@ -505,6 +506,9 @@ function vSheets() {
 
 /* ------------------------------------------------------------------ Paramètres (zone séparée) */
 const PREF_DEF = { theme: "auto", layout: "auto", text: "m", room: "m", density: "normal", motion: "on", speed: "normal", a_page: "on", a_hover: "on", a_press: "on", a_pop: "on", a_dialog: "on", a_collapse: "on", tips: "on", contrast: "normal", touch: "off" };
+const THEMES = [["auto", "🌓", "Auto", ["#f3f6fb", "#0e1520", "#3b73d9"]], ["light", "☀️", "Clair", ["#f3f6fb", "#ffffff", "#1f3a5f"]], ["dark", "🌙", "Sombre", ["#0e1520", "#162131", "#3b73d9"]],
+  ["midnight", "🌌", "Minuit", ["#05070b", "#0d1219", "#3a6df0"]], ["ocean", "🌊", "Océan", ["#eaf5f8", "#ffffff", "#0a6a82"]], ["forest", "🌿", "Forêt", ["#0b1410", "#13201a", "#238059"]],
+  ["sunset", "🌅", "Abricot", ["#fbf4ec", "#fffdf9", "#b04f18"]], ["lavender", "💜", "Lavande", ["#f4f2fb", "#ffffff", "#5a3db2"]], ["cafe", "☕", "Café", ["#16100c", "#221913", "#a65a18"]]];
 function prefs() { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem("fdc-prefs") || "{}")); } catch (e) { return Object.assign({}, PREF_DEF); } }
 function setPref(k, v) { const p = prefs(); p[k] = v; try { localStorage.setItem("fdc-prefs", JSON.stringify(p)); } catch (e) { /* non mémorisé */ } applyPrefs(); }
 function applyPrefs() {
@@ -517,7 +521,8 @@ function applyPrefs() {
   b.classList.toggle("l-tablet", mob || (!pc && w <= 980));
   b.classList.toggle("l-phone", mob || (!pc && w <= 640));
   b.classList.toggle("l-forced", mob && w > 560);
-  const x = THEMES.find((q) => q[0] === p.theme); const tb = document.getElementById("theme"); if (tb && x) tb.innerHTML = `<span>${x[1]}</span> ${x[2]}`;
+  const x = THEMES.find((q) => q[0] === p.theme) || THEMES[0]; const tb = document.getElementById("theme"); if (tb) tb.innerHTML = `<span>${x[1]}</span> <span class="tn">${x[2]}</span><span class="cv" aria-hidden="true">▾</span>`;
+  try { const side = getComputedStyle(de).getPropertyValue("--side1").trim(); const mt = document.querySelector('meta[name="theme-color"]'); if (mt && side) mt.setAttribute("content", side); } catch (e) { /* ignoré */ }
 }
 function seg(k, opts) { const cur = prefs()[k]; return `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-act="pref" data-k="${k}" data-v="${v}" class="${cur === v ? "on" : ""}">${l}</button>`).join("")}</div>`; }
 function vSettings() {
@@ -526,7 +531,8 @@ function vSettings() {
   let body = "";
   if (S.setTab === "appearance") body = `<div class="card">
     <div class="opt"><div class="lab"><b>Langue de l'application</b><span>Langue de tous les menus, boutons et messages. Les feuilles imprimées gardent la langue choisie pour chaque personne (écran Équipe).</span></div><div class="seg" role="group">${FDCI18N.LANGS.map(([k, l]) => `<button data-act="uiLang" data-l="${k}" class="${FDCI18N.lang === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="opt"><div class="lab"><b>Thème</b><span>Auto suit le thème du téléphone.</span></div>${seg("theme", [["auto", "🌓 Auto"], ["light", "☀️ Clair"], ["dark", "🌙 Sombre"]])}</div>
+    <div class="opt col1"><div class="lab"><b>Thème</b><span>Auto suit le thème de l'appareil. Vous pouvez aussi changer de thème avec le bouton en bas du menu.</span></div><div class="thgrid">${themeItems(prefs().theme)}</div></div>
+    <div class="opt"><div class="lab"><b>Nouveautés</b><span>La liste de ce qui a changé à chaque mise à jour.</span></div><button class="btn" data-act="news">✨ Voir les nouveautés</button></div>
     <div class="opt"><div class="lab"><b>Affichage</b><span>« Automatique » s'adapte à la taille de la fenêtre. « Ordinateur » force la grande mise en page, « Mobile » force la petite (menu ☰, colonne étroite).</span></div>${seg("layout", [["auto", "↔ Automatique"], ["pc", "🖥 Ordinateur"], ["mobile", "📱 Mobile"]])}</div>
     <div class="opt"><div class="lab"><b>Taille du texte</b></div>${seg("text", [["s", "Petit"], ["m", "Normal"], ["l", "Grand"]])}</div>
     <div class="opt"><div class="lab"><b>Taille des numéros de chambre</b><span>Les pastilles sur lesquelles vous cliquez.</span></div>${seg("room", [["s", "Petites"], ["m", "Moyennes"], ["l", "Grandes"]])}</div>
@@ -534,7 +540,7 @@ function vSettings() {
     <div class="opt"><div class="lab"><b>Aides sous les titres</b><span>Les phrases d'explication en gris.</span></div>${seg("tips", [["on", "Afficher"], ["off", "Masquer"]])}</div>
     <div class="opt"><div class="lab"><b>Contraste</b><span>« Renforcé » : bordures et textes gris plus marqués.</span></div>${seg("contrast", [["normal", "Normal"], ["high", "Renforcé"]])}</div>
     <div class="opt"><div class="lab"><b>Boutons tactiles</b><span>Boutons plus hauts, faciles à toucher sur tablette / téléphone.</span></div>${seg("touch", [["off", "Normaux"], ["on", "Grands"]])}</div>
-    <p class="small muted" style="margin:10px 0 0">Ces choix sont propres à ce téléphone et s'appliquent immédiatement.</p></div>`;
+    <p class="small muted" style="margin:10px 0 0">Ces choix sont propres à cet appareil et s'appliquent immédiatement.</p></div>`;
   else if (S.setTab === "anim") body = `<div class="card">
     <div class="opt"><div class="lab"><b>Toutes les animations</b><span>Interrupteur général : « Désactivées » coupe tout ci-dessous.</span></div>${seg("motion", [["on", "✨ Activées"], ["off", "Désactivées"]])}</div>
     <div class="opt"><div class="lab"><b>Vitesse</b></div>${seg("speed", [["fast", "Rapide"], ["normal", "Normale"], ["slow", "Lente"]])}</div>
@@ -553,11 +559,11 @@ function vSettings() {
    <div style="margin-top:10px"><button class="btn p" data-act="saveRules">Enregistrer les règles</button></div></div>`;
   else if (S.setTab === "backups") body = `<div class="card"><div class="opt"><div class="lab"><b>Sauvegarde automatique à l'ouverture</b><span>En plus de celle faite à chaque validation et à chaque « Terminer ».</span></div>${`<label><input type="checkbox" id="s_bs" ${s.backup_on_start ? "checked" : ""} data-change="bkopt"> Activée</label>`}</div>
    <div class="opt"><div class="lab"><b>Sauvegardes automatiques conservées</b><span>Les plus anciennes sont supprimées au-delà.</span></div><input type="number" id="s_kb" min="5" max="500" value="${s.keep_backups}" style="width:90px" data-change="bkopt"></div>
-   <p class="small muted">Les sauvegardes sont gardées dans la mémoire de l'application, sur ce téléphone. Pour une protection en plus (téléphone perdu, application désinstallée), <b>exportez un fichier</b> et gardez-le dans Drive, par e-mail ou sur un ordinateur.</p>
+   <p class="small muted">Les sauvegardes sont gardées dans la mémoire de l'application, sur cet appareil. Pour une protection en plus (appareil perdu, application désinstallée), <b>exportez un fichier</b> et gardez-le dans Drive, par e-mail ou sur un ordinateur.</p>
    <div class="row"><button class="btn p" data-act="backup">Sauvegarder maintenant</button><button class="btn" data-act="loadBk">Afficher la liste</button></div>
    <div class="row" style="margin-top:8px"><button class="btn" data-act="exportAll">⬇ Exporter toutes les données (fichier)</button><label class="btn" style="cursor:pointer">⬆ Importer un fichier exporté<input type="file" id="bkfile" accept=".json,application/json" hidden></label></div>
    ${bk.length ? `<table style="margin-top:10px"><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th></th></tr></thead><tbody>${bk.map((b) => `<tr><td class="small">${h(b.name)}</td><td>${h(b.mtime.replace("T", " "))}</td><td>${Math.round(b.size / 1024)} Ko</td><td><button class="btn sm d" data-act="restore" data-n="${h(b.name)}">Restaurer</button></td></tr>`).join("")}</tbody></table>` : ""}</div>`;
-  else if (S.setTab === "data") body = `<div class="card"><h2 style="margin-top:0">Où sont mes données ?</h2><p class="small" style="margin:0">Dans la mémoire de ce téléphone (application installée). Rien n'est envoyé sur Internet ; l'application marche sans réseau.</p><p class="small muted">Journées terminées archivées : ${S.archives.length} · Version ${h(s.version)} (téléphone) · Protection contre l'effacement automatique : ${window.FDC.app.persistent ? "activée ✓" : "non confirmée (pensez à exporter un fichier de temps en temps)"}</p>${window.__installEvt ? '<div class="row" style="margin-top:8px"><button class="btn p" data-act="installApp">📲 Installer l\'application sur l\'écran d\'accueil</button></div>' : ""}</div>
+  else if (S.setTab === "data") body = `<div class="card"><h2 style="margin-top:0">Où sont mes données ?</h2><p class="small" style="margin:0">Dans la mémoire de cet appareil (application installée). Rien n'est envoyé sur Internet ; l'application marche sans réseau.</p><p class="small muted">Journées terminées archivées : ${S.archives.length} · Version ${h(s.version)} · Protection contre l'effacement automatique : ${window.FDC.app.persistent ? "activée ✓" : "non confirmée (pensez à exporter un fichier de temps en temps)"}</p>${window.__installEvt ? '<div class="row" style="margin-top:8px"><button class="btn p" data-act="installApp">📲 Installer l\'application sur l\'écran d\'accueil</button></div>' : ""}</div>
    <div class="card danger"><h2 style="margin-top:0">⚠ Zone dangereuse : vider la base de données</h2><p class="small">Pour repartir d'une application propre. Une sauvegarde de sécurité est faite juste avant (sauf si vous demandez de tout effacer).</p>
    <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="rscope" value="days" checked> <span><b>Effacer les journées</b> : imports, répartitions, archives, reports. <span class="muted">On garde l'équipe, la configuration Twin/DBL et les paramètres.</span></span></label>
    <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="rscope" value="all"> <span><b>Tout effacer</b> : y compris l'équipe, la configuration Twin/DBL, les paramètres et le journal.</span></label>
@@ -675,6 +681,9 @@ const A = {
     const p = await run(async () => { await api("POST", "/api/day/options", { date: S.date, bed_checked: true, excl_checked: true }); return api("POST", "/api/plan/generate", { date: S.date }); });
     if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
   },
+  news() { openNews(); },
+  newsClose() { closeNews(); },
+  setTheme(d) { setPref("theme", d.v); closeThemeMenu(); if (S.view === "settings") render(); },
   uiLang(d) { FDCI18N.setLang(d.l); render(); },
   async fdcLang(d) { await run(() => api("POST", "/api/fdc/lang", { id: +d.id, lang: d.l })); await reload(); },
   async mvDo() {
@@ -819,12 +828,60 @@ document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "newfdc") A.addFdc(); if (e.key === "Enter" && e.target.id === "ren") A.renOk(e.target.dataset); });
 
 /* ------------------------------------------------------------------ thème / préférences d'affichage */
-const THEMES = [["auto", "🌓", "Auto"], ["light", "☀️", "Clair"], ["dark", "🌙", "Sombre"]];
-$("#theme").addEventListener("click", () => { const i = THEMES.findIndex((q) => q[0] === prefs().theme); setPref("theme", THEMES[(i + 1) % 3][0]); if (S.view === "settings") render(); });
+$("#theme").addEventListener("click", (e) => { e.stopPropagation(); toggleThemeMenu(); });
 $("#menubtn").addEventListener("click", () => document.body.classList.toggle("navopen"));
 try { const old = localStorage.getItem("fdc-theme"); if (old && !localStorage.getItem("fdc-prefs")) { localStorage.setItem("fdc-prefs", JSON.stringify(Object.assign({}, PREF_DEF, { theme: old }))); } } catch (e) { /* ignoré */ }
 applyPrefs();
 window.addEventListener("resize", applyPrefs);
+
+
+/* ------------------------------------------------------------------ thèmes (mini liste) */
+
+function themeItems(cur) {
+  return THEMES.map(([id, em, name, sw]) => `<button class="thitem ${cur === id ? "on" : ""}" role="menuitemradio" aria-checked="${cur === id}" data-act="setTheme" data-v="${id}"><span class="sw">${sw.map((c) => `<i style="background:${c}"></i>`).join("")}</span><span class="em">${em}</span><span class="nm">${h(name)}</span><span class="ck">${cur === id ? "✓" : ""}</span></button>`).join("");
+}
+function closeThemeMenu() { const m = document.getElementById("thememenu"); if (m) m.remove(); const b = document.getElementById("theme"); if (b) b.setAttribute("aria-expanded", "false"); }
+function toggleThemeMenu() {
+  if (document.getElementById("thememenu")) { closeThemeMenu(); return; }
+  closeMenu();
+  const m = document.createElement("div"); m.id = "thememenu"; m.className = "pop"; m.setAttribute("role", "menu");
+  m.innerHTML = `<div class="pop-t">Choisir un thème</div><div class="thlist">${themeItems(prefs().theme)}</div>`;
+  document.body.appendChild(m);
+  const b = document.getElementById("theme"), r = b.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, mw = m.offsetWidth;
+  const below = r.top < vh / 2; m.style.maxHeight = (below ? vh - r.bottom - 14 : r.top - 14) + "px";
+  const mh = m.offsetHeight;
+  m.style.top = Math.max(8, below ? r.bottom + 8 : r.top - mh - 8) + "px";
+  const left = r.left > vw / 2 ? r.right - mw : r.left; m.style.left = Math.max(8, Math.min(left, vw - mw - 8)) + "px";
+  b.setAttribute("aria-expanded", "true");
+  const on = m.querySelector(".thitem.on") || m.querySelector(".thitem"); if (on) on.focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeThemeMenu(); closeNews(); } });
+window.addEventListener("resize", closeThemeMenu);
+
+/* ------------------------------------------------------------------ nouveautés (fenêtre flottante) */
+function newsSeen() { try { return parseInt(localStorage.getItem("fdc-seen-news") || "0", 10) || 0; } catch (e) { return 0; } }
+function newsUnseen() { return newsSeen() < FDC_NEWS[0].n; }
+function newsDot() { const d = document.querySelector("#newsbtn .ndot"); if (d) d.hidden = !newsUnseen(); document.querySelectorAll(".navnews .ndot").forEach((x) => { x.hidden = !newsUnseen(); }); }
+function closeNews() { const o = document.getElementById("newsov"); if (!o) return; o.classList.add("out"); setTimeout(() => o.remove(), 160); }
+function openNews() {
+  if (document.getElementById("newsov")) return;
+  closeThemeMenu(); document.body.classList.remove("navopen");
+  const L = (window.FDCI18N && FDCI18N.lang) || "fr", k = L === "en" ? 1 : L === "pl" ? 2 : 0;
+  const loc = (window.FDCI18N && FDCI18N.locale()) || "fr-FR";
+  const dt = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }); };
+  const entry = (e, first) => `<section class="nw ${first ? "first" : ""}"><div class="nw-h"><span class="nw-n">${e.n}</span><div><b>${h(e.t[k])}</b><small>${h(dt(e.d))}</small></div>${first ? `<span class="nw-new">Nouveau</span>` : ""}</div><ul>${e.i.map((x) => `<li><span class="nw-e" aria-hidden="true">${x[0]}</span><span>${h(x[k + 1])}</span></li>`).join("")}</ul></section>`;
+  const [first, ...older] = FDC_NEWS;
+  const o = document.createElement("div"); o.id = "newsov"; o.className = "newsov"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Nouveautés");
+  o.innerHTML = `<div class="news"><div class="news-top"><div class="news-spark" aria-hidden="true">✨</div><div><h2>Nouveautés</h2><p>Ce qui change à chaque mise à jour</p></div><button class="news-x" data-act="newsClose" aria-label="Fermer">✕</button></div>
+   <div class="news-body"><div data-notr>${entry(first, true)}</div>
+   ${older.length ? `<details class="news-old"><summary>Mises à jour précédentes</summary><div data-notr>${older.map((e) => entry(e, false)).join("")}</div></details>` : ""}</div>
+   <div class="news-foot"><button class="btn p big" data-act="newsClose">Compris !</button></div></div>`;
+  o.addEventListener("click", (e) => { if (e.target === o) closeNews(); });
+  document.body.appendChild(o);
+  try { localStorage.setItem("fdc-seen-news", String(FDC_NEWS[0].n)); } catch (e) { /* non mémorisé */ }
+  newsDot();
+  const b = o.querySelector(".news-foot .btn"); if (b) b.focus();
+}
 
 /* ------------------------------------------------------------------ démarrage */
 async function init() {
@@ -836,6 +893,8 @@ async function init() {
   await window.FDC.ready;
   await reload();
   history.replaceState({ v: S.view }, "");
+  // après une mise à jour : la fenêtre « Nouveautés » s'ouvre une seule fois (pas pendant les tests automatiques)
+  if (!navigator.webdriver && newsUnseen()) setTimeout(() => { if (!document.querySelector(".ov")) openNews(); }, 900);
 }
 window.addEventListener("error", (e) => toast("Erreur d'affichage : " + e.message, true));
 init().catch((e) => { document.getElementById("main").innerHTML = `<div class="msg bad"><b>Impossible de démarrer.</b> ${h(e.message)}${/déjà ouverte/.test(e.message) ? "" : "<br><br>Vérifiez que le stockage du navigateur n'est pas bloqué (navigation privée, stockage désactivé), puis rouvrez l'application."}</div>`; });
