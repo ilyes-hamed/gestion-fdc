@@ -642,23 +642,34 @@ body.l-phone .datebox{flex:1 1 0}
 @media (max-height:700px){body:not(.l-tablet) .brand{display:none}body:not(.l-tablet) #side{padding:10px 12px;gap:7px}body:not(.l-tablet) #nav button{padding:5px 10px}body:not(.l-tablet) .setbtn{padding:6px 12px}body:not(.l-tablet) .navsep{margin:0}}
 @media (max-height:620px){body:not(.l-tablet) .ver{display:none}}
 /* secret du logo */
-#egg{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(10,16,30,.55),rgba(10,16,30,.8));opacity:0;transition:opacity .35s;padding:20px;overflow:hidden}
-#egg.on{opacity:1}
-#egg .egg-box{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;max-width:420px}
-#egg .egg-oops{font-size:30px;font-weight:800;color:#fff;letter-spacing:.02em;animation:eggwob 1.2s ease-in-out infinite}
-#egg .egg-btn{all:unset;box-sizing:border-box;cursor:pointer;background:linear-gradient(135deg,#ffd45a,#ff9e3d);color:#3a2300;font-weight:800;font-size:17px;line-height:1.35;padding:16px 22px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:eggpulse 1.4s ease-in-out infinite}
-#egg .egg-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#egg .egg-box.fixing{animation:eggspin 1.6s linear infinite;pointer-events:none}
-#egg .egg-box.fixing .egg-oops{display:none}
+#egg{position:fixed;inset:0;z-index:99999;pointer-events:none;overflow:hidden}
+#egg .egg-dim{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(10,16,30,.18),rgba(10,16,30,.5));opacity:0;transition:opacity .6s;pointer-events:auto}
+#egg.on .egg-dim{opacity:1}
+#egg.fixing .egg-dim{pointer-events:auto}
+#egg .egg-hint{position:absolute;left:0;right:0;top:calc(50% - 120px);text-align:center;color:#fff;font-weight:700;font-size:15px;padding:0 20px;opacity:0;transition:opacity .5s .3s;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#egg.on .egg-hint{opacity:1}#egg.placed .egg-hint,#egg.fixing .egg-hint{opacity:0}
+#egg .egg-zone{position:absolute;left:50%;top:50%;width:min(320px,calc(100vw - 30px));height:84px;margin:-42px 0 0 calc(min(320px,calc(100vw - 30px)) / -2);border:3px dashed rgba(255,255,255,.85);border-radius:20px;display:grid;place-items:center;color:rgba(255,255,255,.85);font-weight:700;letter-spacing:.04em;opacity:0;transition:opacity .5s .3s,background .2s,border-color .2s,transform .2s;animation:eggdots 1.1s linear infinite;box-shadow:0 0 0 0 rgba(255,255,255,.25)}
+#egg.on .egg-zone{opacity:1}
+#egg .egg-zone.hot{background:rgba(255,212,90,.22);border-color:#ffd45a;transform:scale(1.04)}
+#egg.placed .egg-zone{opacity:0;transition:opacity .4s}
+#egg .egg-btn{all:unset;box-sizing:border-box;position:absolute;cursor:grab;font-weight:800;font-size:16px;line-height:1.3;padding:14px 18px;border-radius:16px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto;z-index:3}
+#egg .egg-btn.broken{background:linear-gradient(135deg,#aeb4bd,#8a919c);color:#5c636e;box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.18);clip-path:polygon(0 0,46% 0,50% 9%,54% 0,100% 0,100% 100%,60% 100%,56% 88%,50% 100%,0 100%);transform:rotate(-3deg)}
+#egg .egg-btn.drag{cursor:grabbing;box-shadow:0 18px 32px rgba(0,0,0,.45);z-index:4}
+#egg .egg-btn.gold{background:linear-gradient(135deg,#ffd45a,#ff9e3d);color:#3a2300;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:default;animation:eggpulse 1.2s ease-in-out infinite}
+#egg .egg-btn:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#egg .egg-frag{position:absolute;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.3);z-index:5;pointer-events:none;transition:transform .5s ease,opacity .5s}
+#egg.lifted .egg-frag{opacity:0;translate:var(--dx) 30px}
+#egg.placed .egg-frag{display:none}
+#egg .egg-box{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;pointer-events:none}
 #egg .egg-box.bravo{animation:eggpop .6s cubic-bezier(.3,1.6,.5,1) both}
 #egg .egg-ok{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:56px;font-weight:800;color:#fff;background:linear-gradient(135deg,#34d28b,#16a36a);box-shadow:0 0 0 10px rgba(52,210,139,.25),0 10px 30px rgba(0,0,0,.4);animation:eggbounce 1s ease-in-out infinite}
-#egg .egg-bravo{font-size:28px;font-weight:800;color:#fff}
+#egg .egg-bravo{font-size:28px;font-weight:800;color:#fff;padding:0 16px}
 #egg .egg-sub{font-size:16px;color:#ffe9a8}
+#egg.bravo{pointer-events:auto}
 #egg .egg-conf{position:absolute;bottom:-40px;font-style:normal;animation:eggrise linear forwards;pointer-events:none}
-@keyframes eggpulse{50%{transform:scale(1.045)}}
-@keyframes eggwob{50%{transform:rotate(-3deg) scale(1.06)}}
-@keyframes eggspin{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-@keyframes eggpop{from{transform:scale(.3);opacity:0}}
+@keyframes eggpulse{50%{filter:brightness(1.08)}}
+@keyframes eggdots{to{border-color:rgba(255,255,255,.4)}}
+@keyframes eggpop{from{scale:.3;opacity:0}}
 @keyframes eggbounce{50%{transform:translateY(-12px) scale(1.06)}}
 @keyframes eggrise{to{transform:translateY(-115vh) rotate(360deg);opacity:0}}
 html[data-motion=off] #egg,html[data-motion=off] #egg *{animation:none!important;transition:none!important}
