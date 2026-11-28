@@ -515,7 +515,8 @@ function applyPrefs() {
   const p = prefs(), de = document.documentElement, b = document.body;
   p.theme === "auto" ? de.removeAttribute("data-theme") : de.setAttribute("data-theme", p.theme);
   de.dataset.text = p.text; de.dataset.room = p.room; de.dataset.density = p.density; de.dataset.motion = p.motion; de.dataset.speed = p.speed; de.dataset.tips = p.tips; de.dataset.contrast = p.contrast; de.dataset.touch = p.touch;
-  ["page", "hover", "press", "pop", "dialog", "collapse"].forEach((k) => de.setAttribute("data-a-" + k, p["a_" + k]));
+  // interrupteur général « Désactivées » : tout est coupé, y compris les effets de survol et d'appui
+  ["page", "hover", "press", "pop", "dialog", "collapse"].forEach((k) => de.setAttribute("data-a-" + k, p.motion === "off" ? "off" : p["a_" + k]));
   const w = window.innerWidth;
   const mob = p.layout === "mobile", pc = p.layout === "pc";
   b.classList.toggle("l-tablet", mob || (!pc && w <= 980));
@@ -544,7 +545,7 @@ function vSettings() {
   else if (S.setTab === "anim") body = `<div class="card">
     <div class="opt"><div class="lab"><b>Toutes les animations</b><span>Interrupteur général : « Désactivées » coupe tout ci-dessous.</span></div>${seg("motion", [["on", "✨ Activées"], ["off", "Désactivées"]])}</div>
     <div class="opt"><div class="lab"><b>Vitesse</b></div>${seg("speed", [["fast", "Rapide"], ["normal", "Normale"], ["slow", "Lente"]])}</div>
-    ${[["a_page", "Changement d'écran", "Le nouvel écran apparaît en glissant doucement."], ["a_hover", "Survol", "Cartes, boutons, menu et numéros se soulèvent sous la souris."], ["a_press", "Appui sur un bouton", "Petit effet d'enfoncement quand vous cliquez."], ["a_pop", "Sélection d'un numéro / message", "Le numéro cliqué « pulse » ; les messages glissent en bas."], ["a_dialog", "Fenêtres de confirmation", "Elles s'ouvrent avec un léger zoom."], ["a_collapse", "Choix des reports pris en compte", "L'encadré vert descend avec un effet de halo."]].map(([k, t, d]) => `<div class="opt"><div class="lab"><b>${t}</b><span>${d}</span></div>${seg(k, [["on", "Oui"], ["off", "Non"]])}</div>`).join("")}
+    <div class="anim-list${prefs().motion === "off" ? " dis" : ""}">${[["a_page", "Changement d'écran", "Le nouvel écran apparaît en glissant doucement."], ["a_hover", "Survol", "Cartes, boutons, menu et numéros se soulèvent sous la souris."], ["a_press", "Appui sur un bouton", "Petit effet d'enfoncement quand vous cliquez."], ["a_pop", "Sélection d'un numéro / message", "Le numéro cliqué « pulse » ; les messages glissent en bas."], ["a_dialog", "Fenêtres de confirmation", "Elles s'ouvrent avec un léger zoom."], ["a_collapse", "Choix des reports pris en compte", "L'encadré vert descend avec un effet de halo."]].map(([k, t, d]) => `<div class="opt"><div class="lab"><b>${t}</b><span>${d}</span></div>${seg(k, [["on", "Oui"], ["off", "Non"]])}</div>`).join("")}</div>
     <div class="opt"><div class="lab"><b>Essayer</b><span>Pour voir l'effet des réglages.</span></div><div class="row"><div class="room dbl" data-act="demoPop" style="cursor:pointer">101</div><button class="btn" data-act="demoToast">Afficher un message</button><button class="btn" data-act="demoDlg">Ouvrir une fenêtre</button></div></div></div>`;
   else if (S.setTab === "rules") body = `<div class="card"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
    <label>Limite d'unités par FDC<br><input type="number" id="s_cap" value="${s.cap}" min="5" max="30"></label>

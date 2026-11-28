@@ -185,7 +185,7 @@ label{cursor:pointer}
 html[data-text=s]{--fs:13.5px}html[data-text=l]{--fs:17px}
 html[data-room=s]{--room:36px}html[data-room=l]{--room:58px}
 html[data-density=compact]{--cp:10px;--tp:4px 8px}
-html[data-motion=off] *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 
 /* ===== Éléments communs : onglets, segments, fenêtres, listes ===== */
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;padding:5px;background:var(--soft);border-radius:14px}
@@ -198,7 +198,8 @@ html[data-motion=off] *{transition:none!important;animation:none!important;scrol
 .opt:last-child{border-bottom:0}.opt .lab{flex:1 1 230px}.opt .lab b{display:block}.opt .lab span{color:var(--muted);font-size:13px}
 .danger{border-color:var(--badline);background:linear-gradient(0deg,var(--card),var(--badbg))}
 .btn.d.solid{background:var(--bad);border-color:var(--bad);color:#fff}.btn.d.solid:hover{filter:brightness(1.1)}
-.ov{position:fixed;inset:0;background:rgba(8,14,24,.55);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:50;animation:fade .15s}
+.ov{position:fixed;inset:0;background:rgba(8,14,24,.55);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:50}
+html[data-a-dialog=on] .ov{animation:fade .15s}
 .dlg{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px 22px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.45)}
 .dlgbody label{display:flex;gap:9px;align-items:center;margin:8px 0}.dlgbody input[type=text]{width:100%}
 .dlgbtn{justify-content:flex-end;margin-top:16px}
@@ -320,7 +321,7 @@ html[data-speed=fast]{--dur:.12s}html[data-speed=slow]{--dur:.5s}
 @keyframes zoomin{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:none}}
 @keyframes drop{from{opacity:0;transform:translateY(-12px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes shine{0%{box-shadow:0 0 0 0 rgba(22,138,86,.55)}100%{box-shadow:0 0 0 16px rgba(22,138,86,0)}}
-html[data-a-page=on] #main.vin>*{animation:rise var(--dur) ease both}
+html[data-a-page=on] #main.vin>*{animation:rise var(--dur) ease backwards}
 html[data-a-hover=on] .card{transition:transform var(--dur),box-shadow var(--dur)}
 html[data-a-hover=on] .card:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(20,40,70,.14)}
 html[data-a-hover=on] .btn:hover,html[data-a-hover=on] .toggle:hover{transform:translateY(-1px)}
@@ -529,7 +530,8 @@ body.l-tablet #modebtn,body.l-tablet #helpbtn{height:38px}body.l-tablet #helpbtn
 #newsbtn:hover,#theme:hover{background:rgba(255,255,255,.22)}
 #newsbtn:focus-visible,#theme:focus-visible{outline:2px solid #9cc2ff}
 #theme .cv{opacity:.7;font-size:11px}
-.ndot{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#ff5a4d;border:2px solid var(--side1);animation:ndot 1.8s ease-in-out infinite}
+.ndot{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#ff5a4d;border:2px solid var(--side1)}
+html[data-a-pop=on] .ndot{animation:ndot 1.8s ease-in-out infinite}
 .ndot[hidden]{display:none}
 @keyframes ndot{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 .navnews{display:none!important}
@@ -558,7 +560,8 @@ body.l-phone .thitem{min-height:46px}
 .opt.col1{flex-direction:column;align-items:stretch}
 
 /* ===== Nouveautés : fenêtre qui survole l'application ===== */
-.newsov{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(6,12,22,.62);backdrop-filter:blur(4px);animation:fade .18s ease}
+.newsov{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(6,12,22,.62);backdrop-filter:blur(4px)}
+html[data-a-dialog=on] .newsov{animation:fade .18s ease}
 .newsov.out{opacity:0;transition:opacity .15s}
 .news{background:var(--card);color:var(--ink);width:min(580px,100%);max-height:min(86vh,720px);max-height:min(86dvh,720px);border-radius:24px;border:1px solid var(--line);box-shadow:0 30px 90px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}
 html[data-a-dialog=on] .news{animation:zoomin .24s ease}
@@ -607,3 +610,10 @@ body.l-phone .datebox{min-width:0;flex:1 1 auto}
 #updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;display:flex;align-items:center;gap:12px;background:var(--pri);color:var(--priink);padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.35);font-weight:600;max-width:calc(100vw - 24px)}
 #updbar .btn{background:#fff;color:#1b2f4d;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;min-height:36px}
 body.l-phone #updbar{bottom:calc(84px + env(safe-area-inset-bottom))}
+
+/* Animations : réglage « Survol » sur Non = aucun fondu ni mouvement au survol ; réglages grisés quand l'interrupteur général est coupé */
+html[data-a-hover=off] *,html[data-a-hover=off] *::before,html[data-a-hover=off] *::after{transition:none!important}
+html[data-a-hover=off] .card:hover,html[data-a-hover=off] .btn:hover,html[data-a-hover=off] .toggle:hover,html[data-a-hover=off] .room:hover,html[data-a-hover=off] .chip:hover,html[data-a-hover=off] #nav button:hover,html[data-a-hover=off] .step:hover{transform:none!important}
+html[data-a-press=off] .btn:active,html[data-a-press=off] .toggle:active,html[data-a-press=off] .room:active,html[data-a-press=off] .chip:active,html[data-a-press=off] .seg button:active{transform:none!important}
+.anim-list.dis{opacity:.45}
+.anim-list.dis .seg button{cursor:not-allowed}

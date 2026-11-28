@@ -2,6 +2,10 @@
    n = numéro de mise à jour ; chaque texte existe en français, anglais et polonais. */
 (function (root) {
   const N = [
+    { n: 11, d: "2026-11-28", t: ["Animations corrigées", "Animations fixed", "Poprawione animacje"], i: [
+      ["⏸", "« Désactivées » coupe maintenant vraiment tout : fondus, glissements, et aussi les effets au survol et à l'appui. Les réglages détaillés sont grisés.", "“Disabled” now really turns everything off: fades, slides, and also hover and press effects. The detailed settings are greyed out.", "„Wyłączone” naprawdę wyłącza wszystko: zanikanie, przesuwanie, a także efekty najechania i naciśnięcia. Szczegółowe ustawienia są wyszarzone."],
+      ["🎚", "Chaque réglage (changement d'écran, survol, fenêtres, messages…) coupe maintenant bien son effet, et seulement lui.", "Each setting (screen change, hover, windows, messages…) now turns off its own effect, and only that one.", "Każde ustawienie (zmiana ekranu, najechanie, okna, komunikaty…) wyłącza teraz swój efekt i tylko ten."],
+      ["🖱", "Les cartes se soulèvent de nouveau au survol de la souris (l'animation d'apparition les bloquait).", "Cards lift again on mouse hover (the appearing animation was blocking them).", "Karty znów unoszą się po najechaniu myszą (animacja pojawiania je blokowała)."]] },
     { n: 10, d: "2026-11-28", t: ["Fiabilité et feuilles plus sûres", "Reliability and safer sheets", "Niezawodność i bezpieczniejsze arkusze"], i: [
       ["🔔", "Quand une nouvelle version est prête, une barre « Recharger » apparaît : plus besoin de fermer et rouvrir l'appli plusieurs fois.", "When a new version is ready, a “Reload” bar appears: no need to close and reopen the app several times.", "Gdy nowa wersja jest gotowa, pojawia się pasek „Odśwież”: nie trzeba kilka razy zamykać i otwierać aplikacji."],
       ["🌅", "Appli laissée ouverte la nuit (PC du travail) : au retour, elle passe toute seule à la date du jour.", "App left open overnight (work PC): when you come back, it switches to today's date by itself.", "Aplikacja zostawiona na noc (komputer w pracy): po powrocie sama przechodzi na dzisiejszą datę."],
