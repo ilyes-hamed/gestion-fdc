@@ -601,6 +601,14 @@
     ["Pas de sauvegarde", "No backup", "Brak kopii zapasowych"],
     // ---- aperçu PDF
     ["Impression…", "Printing…", "Drukowanie…"],
+    ["Exclues (non comptées)", "Excluded (not counted)", "Wyłączone (nieliczone)"],
+    ["Exclue, mais présente dans le fichier", "Excluded, but present in the file", "Wyłączony, ale jest w pliku"],
+    ["Exclue", "Excluded", "Wyłączony"],
+    ["§ᵉ étage — § DBL · § Twin", "Floor § — § DBL · § Twin", "Piętro § — § DBL · § Twin"],
+    ["Twin / DBL aussi sur les étages 2 et 3", "Twin / DBL on floors 2 and 3 too", "Twin / DBL także na piętrach 2 i 3"],
+    ["Désactivé par défaut : les étages 2 et 3 sont toujours DBL. Activez-le si la configuration change : ces étages deviennent modifiables (et à confirmer) comme le 1er. En le désactivant, ils repassent tous en DBL.", "Off by default: floors 2 and 3 are always DBL. Turn it on if the setup changes: these floors become editable (and need confirming) like floor 1. Turning it off sets them all back to DBL.", "Domyślnie wyłączone: piętra 2 i 3 są zawsze DBL. Włącz, jeśli konfiguracja się zmieni: te piętra stają się edytowalne (i wymagają potwierdzenia) jak piętro 1. Po wyłączeniu wszystkie wracają do DBL."],
+    ["Activé", "On", "Włączone"],
+    ["Désactiver cette option remet TOUTES les chambres des étages 2 et 3 en DBL. Continuer ?", "Turning this option off sets ALL rooms on floors 2 and 3 back to DBL. Continue?", "Wyłączenie tej opcji ustawia WSZYSTKIE pokoje na piętrach 2 i 3 z powrotem na DBL. Kontynuować?"],
   ];
   root.FDC_I18N_DATA = D;
   if (typeof module !== "undefined" && module.exports) module.exports = D;

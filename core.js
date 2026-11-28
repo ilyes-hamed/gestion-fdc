@@ -93,7 +93,7 @@
         this.audit("init", "Base créée ; 1er étage initialisé d'après la photo du livre.");
       }
       const defaults = { cap: "15", margin_pct: "10", margin_min: "2", pc_tasks: js(DEFAULT_PC_TASKS), passe_mode: "manual",
-        hotel: "ibis Paris Gennevilliers", default_strict: "1", backup_on_start: "1", keep_backups: "40" };
+        hotel: "ibis Paris Gennevilliers", floors23_edit: "0", default_strict: "1", backup_on_start: "1", keep_backups: "40" };
       for (const k of Object.keys(defaults)) if (this.settings_t[k] === undefined) this.settings_t[k] = defaults[k];
       if (this.settings_t.pc_tasks_v2 === undefined) {          // une seule fois : ajoute les tâches usuelles du PC (parties communes) à la liste existante, sans rien retirer
         const cur = jp(this.settings_t.pc_tasks), have = new Set(cur);
@@ -106,7 +106,7 @@
       const s = this.settings_t;
       return { cap: parseInt(s.cap, 10), margin_pct: parseFloat(s.margin_pct), margin_min: parseInt(s.margin_min, 10),
         pc_tasks: jp(s.pc_tasks), passe_mode: s.passe_mode, hotel: s.hotel, pc_units: E.PC_UNITS, version: E.VERSION,
-        default_strict: s.default_strict === "1", backup_on_start: s.backup_on_start === "1", keep_backups: parseInt(s.keep_backups, 10),
+        default_strict: s.default_strict === "1", floors23_edit: s.floors23_edit === "1", backup_on_start: s.backup_on_start === "1", keep_backups: parseInt(s.keep_backups, 10),
         data_dir: "Mémoire de ce téléphone (application installée)" };
     }
     set_settings(d) {
@@ -130,6 +130,15 @@
         this._set("keep_backups", String(k));
       }
       if ("hotel" in d) this._set("hotel", String(d.hotel).trim().slice(0, 80));
+      if ("floors23_edit" in d) {
+        const on = !!d.floors23_edit;
+        if (!on && this.settings_t.floors23_edit === "1") {       // on désactive : les étages 2 et 3 redeviennent toujours DBL
+          const ch = [];
+          for (const r of this.room_t) if (r.floor !== 1 && (r.bed !== "DBL" || !r.bed_confirmed || r.bed_dirty)) { if (r.bed !== "DBL") ch.push(r.number); r.bed = "DBL"; r.bed_confirmed = 1; r.bed_dirty = 0; }
+          if (ch.length) this.audit("floors23_reset", "Étages 2/3 remis en DBL : " + ch.join(", "));
+        }
+        this._set("floors23_edit", on ? "1" : "0");
+      }
       this.audit("settings", pyDumps(d));
       this.commit();
       return this.settings();
@@ -185,7 +194,7 @@
       number = toInt(number);
       if (!E.VALID_ROOMS.has(number)) throw new UserError("Chambre inconnue.");
       if (bed !== "DBL" && bed !== "TWIN") throw new UserError("Configuration invalide.");
-      if (E.floorOf(number) !== 1 && bed !== "DBL") throw new UserError("Les chambres des étages 2 et 3 sont toujours DBL : impossible de les passer en Twin.");
+      if (E.floorOf(number) !== 1 && bed !== "DBL" && this.settings_t.floors23_edit !== "1") throw new UserError("Les chambres des étages 2 et 3 sont toujours DBL : impossible de les passer en Twin.");
       const r = this.room_t.find((x) => x.number === number);
       r.bed = bed; r.bed_confirmed = 1; r.bed_dirty = 1;
       this.audit("bed", `${number} -> ${bed}`); this.commit();
@@ -573,7 +582,7 @@
     }
     _check(data) {
       const drs = this.day_rooms(data.date).map((r) => ({ number: r.number, cat: r.cat, ls: r.ls }));
-      return E.validatePlan(drs, this.beds(), Object.assign({}, data), new Set(this._excl_numbers(data.date)), data.opts.strict, data.opts.cap);
+      return E.validatePlan(drs, this.beds(), Object.assign({}, data), new Set(this._excl_numbers(data.date)), data.opts.strict, data.opts.cap, this.settings_t.floors23_edit === "1");
     }
     _mutable_plan(pid) {
       const row = this._plan_row(pid);

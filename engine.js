@@ -420,7 +420,7 @@
   }
 
   // --------------------------------------------------------------------------
-  function validatePlan(dayRooms, beds, plan, excluded, strict, cap) {
+  function validatePlan(dayRooms, beds, plan, excluded, strict, cap, allow23) {
     cap = cap === undefined ? DEFAULT_CAP : cap;
     const errors = [], warns = [];
     const assign = {};
@@ -454,7 +454,7 @@
     for (const n of asc(accounted)) {
       const b = beds[n];
       if (b !== "DBL" && b !== "TWIN") { errors.push(`Chambre ${n} : configuration Twin/DBL non définie.`); continue; }
-      if (floorOf(n) !== 1 && b !== "DBL") errors.push(`Chambre ${n} : les étages 2 et 3 sont toujours DBL.`);
+      if (!allow23 && floorOf(n) !== 1 && b !== "DBL") errors.push(`Chambre ${n} : les étages 2 et 3 sont toujours DBL.`);
       if (snap[n] !== undefined && snap[n] !== b) errors.push(`Chambre ${n} : la configuration Twin/DBL a changé depuis la génération (${snap[n]} → ${b}). Régénérez.`);
     }
     const pc = plan.pc_fdc === undefined ? null : plan.pc_fdc;

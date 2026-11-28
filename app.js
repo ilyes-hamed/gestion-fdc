@@ -57,7 +57,7 @@ function navStatus() {
   const st = S.st, d = st.day, r = {};
   r.team = d.present_today.length ? "✓" : "";
   r.import = st.day_rooms.length ? "✓" : "";
-  r.beds = st.rooms.some((x) => x.floor === 1 && (x.bed == null || !x.bed_confirmed || x.bed_dirty)) ? "!" : "✓";
+  r.beds = st.rooms.some((x) => (x.floor === 1 || st.settings.floors23_edit) && (x.bed == null || !x.bed_confirmed || x.bed_dirty)) ? "!" : "✓";
   r.excl = Object.keys(st.exclusions).length ? String(Object.keys(st.exclusions).length) : "";
   r.result = st.validated_plan && !st.plan ? "✓" : st.plan ? "…" : "";
   return r;
@@ -214,9 +214,10 @@ function vImport() {
 /* ------------------------------------------------------------------ 4. Étage 1 */
 function vBeds() {
   const st = S.st, by = Object.fromEntries(st.rooms.map((r) => [r.number, r]));
-  const unsure = st.rooms.filter((r) => r.floor === 1 && (r.bed == null || !r.bed_confirmed)).length;
-  const dirty = st.rooms.filter((r) => r.floor === 1 && r.bed_dirty).map((r) => r.number);
-  const cell = (n, lock) => { const r = by[n]; const cls = r.bed == null ? "unk" : r.bed === "DBL" ? "dbl" : "twin"; const flag = r.floor === 1 && (r.bed == null || !r.bed_confirmed); const mod = r.floor === 1 && r.bed_dirty;
+  const all = !!st.settings.floors23_edit, ctl = (r) => r.floor === 1 || all;
+  const unsure = st.rooms.filter((r) => ctl(r) && (r.bed == null || !r.bed_confirmed)).length;
+  const dirty = st.rooms.filter((r) => ctl(r) && r.bed_dirty).map((r) => r.number);
+  const cell = (n, lock) => { const r = by[n]; const cls = r.bed == null ? "unk" : r.bed === "DBL" ? "dbl" : "twin"; const flag = ctl(r) && (r.bed == null || !r.bed_confirmed); const mod = ctl(r) && r.bed_dirty;
     return `<div class="room ${cls} ${lock ? "locked" : ""}" ${lock ? "" : `data-act="bed" data-n="${n}"`} title="${lock ? "Toujours DBL" : "Cliquer pour changer"}">${n}${flag ? `<small title="${r.bed == null ? "À définir" : "À confirmer"}">!</small>` : mod ? `<small class="mod" title="Modifiée : à confirmer">✎</small>` : ""}</div>`; };
   const f1 = st.rooms.filter((r) => r.floor === 1);
   return `<h1>Étage 1 · configuration Twin / DBL</h1><p class="sub">Cliquez sur une chambre pour changer sa configuration. Elle est mémorisée et seule référence pour la répartition. <b>Ceci n'a rien à voir avec l'exclusion</b> (écran suivant).</p>
@@ -226,8 +227,8 @@ function vBeds() {
   ${!unsure && !dirty.length ? `<div class="msg ok">✔ <b>Configuration confirmée et enregistrée.</b> Cliquez sur une chambre pour la modifier : le bouton « Confirmer » réapparaîtra.</div>` : ""}
   <div class="card"><h2 style="margin-top:0">1er étage — ${f1.filter((r) => r.bed === "DBL").length} DBL · ${f1.filter((r) => r.bed === "TWIN").length} Twin</h2><div class="floor">${FLOORS[1].map((n) => cell(n, false)).join("")}</div>
   ${unsure || dirty.length ? `<div class="row" style="margin-top:14px"><button class="btn g big" data-act="bedsOk" ${f1.some((r) => r.bed == null) ? "disabled" : ""}>✔ ${dirty.length && !unsure ? `Confirmer mes ${dirty.length} modification(s)` : "Tout confirmer tel quel"}</button></div>` : ""}</div>
-  <div class="card"><h2 style="margin-top:0">2ᵉ étage — toutes DBL (verrouillé)</h2><div class="floor">${FLOORS[2].map((n) => cell(n, true)).join("")}</div></div>
-  <div class="card"><h2 style="margin-top:0">3ᵉ étage — toutes DBL (verrouillé)</h2><div class="floor">${FLOORS[3].map((n) => cell(n, true)).join("")}</div></div>`;
+  <div class="card"><h2 style="margin-top:0">${all ? `2ᵉ étage — ${FLOORS[2].filter((n) => by[n].bed === "DBL").length} DBL · ${FLOORS[2].filter((n) => by[n].bed === "TWIN").length} Twin` : "2ᵉ étage — toutes DBL (verrouillé)"}</h2><div class="floor">${FLOORS[2].map((n) => cell(n, !all)).join("")}</div></div>
+  <div class="card"><h2 style="margin-top:0">${all ? `3ᵉ étage — ${FLOORS[3].filter((n) => by[n].bed === "DBL").length} DBL · ${FLOORS[3].filter((n) => by[n].bed === "TWIN").length} Twin` : "3ᵉ étage — toutes DBL (verrouillé)"}</h2><div class="floor">${FLOORS[3].map((n) => cell(n, !all)).join("")}</div></div>`;
 }
 
 /* ------------------------------------------------------------------ 5. Exclusions */
@@ -240,12 +241,12 @@ function exPending() {
 }
 function vExcl() {
   const st = S.st, ex = st.exclusions, inFile = new Set(st.day_rooms.map((r) => r.number)), ed = st.editable;
-  const cell = (n) => `<div class="room ${ex[n] !== undefined ? "ex" : ""} ${inFile.has(n) ? "inf" : ""}" ${ed ? `data-act="excl" data-n="${n}"` : ""}>${n}</div>`;
+  const cell = (n) => `<div class="room ${ex[n] !== undefined ? "ex" : "plain"} ${inFile.has(n) ? "inf" : ""}" ${ed ? `data-act="excl" data-n="${n}"` : ""}>${n}</div>`;
   const list = Object.keys(ex).map(Number).sort((a, b) => a - b);
   return `<h1>Chambres exclues de la répartition</h1><p class="sub">Toutes les chambres sont attribuables par défaut. Cliquez pour exclure (travaux, indisponible, à ne pas nettoyer…) ou réactiver. <b>Indépendant du Twin/DBL.</b> Les exclusions du jour précédent sont reprises comme point de départ : vérifiez-les.</p>
   ${exPending()}
   ${[1, 2, 3].map((f) => `<div class="card"><h2 style="margin-top:0">${f === 1 ? "1er" : f + "ᵉ"} étage</h2><div class="floor">${FLOORS[f].map(cell).join("")}</div></div>`).join("")}
-  <div class="card"><b>Liste des chambres exclues (${list.length})</b><div class="chips" style="margin-top:8px">${list.length ? list.map((n) => `<span class="tag bad">${n}${inFile.has(n) ? " · dans le fichier" : ""}</span>`).join("") : '<span class="muted">Aucune</span>'}</div>
+  <div class="card"><b>Liste des chambres exclues (${list.length})</b><div class="chips" style="margin-top:8px">${list.length ? list.map((n) => `<span class="room ex mini ${inFile.has(n) ? "inf" : ""}" title="${inFile.has(n) ? "Exclue, mais présente dans le fichier" : "Exclue"}">${n}</span>`).join("") : '<span class="muted">Aucune</span>'}</div>
   <p class="muted small">Une chambre exclue n'est jamais attribuée, jamais comptée dans la charge. Un point bleu = la chambre figure dans le PDF importé.</p></div>`;
 }
 
@@ -343,9 +344,9 @@ function vResult() {
   p.fdc_ids.forEach((f) => { const s = p.stats[f]; tot.rooms += s.rooms; tot.tw += s.twin; tot.db += s.dbl; tot.dep += s.dep; tot.rec += s.rec; tot.u += s.units; });
   const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
   const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
-  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span>
-    <label class="small">Feuille <select data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
-    <label class="right small">Passe n° <input type="text" style="width:60px" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
+  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span></div>
+    <div class="ctl-row"><label class="small">Feuille <select class="mini" data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
+    <label class="small">Passe n° <input class="mini" type="text" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
     <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
     ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "tâches non précisées"}</p>` : ""}</div>`).join("");
   const projTom = p.forecast.rooms != null ? `<div class="card"><b>Demain (estimation, non contraignante)</b><p style="margin:6px 0 0">${p.forecast.rooms} prévues + ${p.reported.length} reportée(s) = <b>${p.forecast.rooms + p.reported.length}</b> chambres pour ${p.forecast.fdc.length} FDC${p.forecast.fdc.length ? ` (≈ ${((p.forecast.rooms + p.reported.length) / p.forecast.fdc.length).toFixed(1)} chambres par personne)` : ""}.</p></div>` : (p.reported.length ? `<div class="card"><b>Demain :</b> ${p.reported.length} chambre(s) reportée(s) s'ajouteront au travail prévu.</div>` : "");
@@ -361,7 +362,7 @@ function vResult() {
   ${isProp ? mvPanel(p, names) : ""}
   <h2>Détail par femme de chambre</h2>${lists}
   <h2>Chambres reportées au lendemain (${p.reported.length})</h2>
-  <div class="card">${p.reported.length ? `<div class="chips">${p.reported.map((n) => `<span class="chip dep" ${isProp ? `data-act="repMenu" data-n="${n}"` : ""}>${n} ${p.ls[n] ? '<i>LS</i>' : ""} <small class="muted">${p.beds[n]}</small></span>`).join("")}</div>` : '<span class="muted">Aucune</span>'}${p.excluded.length ? `<div class="sep"></div><span class="small muted">Exclues (non comptées) : ${p.excluded.join(", ")}</span>` : ""}</div>
+  <div class="card">${p.reported.length ? `<div class="chips">${p.reported.map((n) => `<span class="chip dep" ${isProp ? `data-act="repMenu" data-n="${n}"` : ""}>${n} ${p.ls[n] ? '<i>LS</i>' : ""} <small class="muted">${p.beds[n]}</small></span>`).join("")}</div>` : '<span class="muted">Aucune</span>'}${p.excluded.length ? `<div class="sep"></div><div class="small muted">Exclues (non comptées) :</div><div class="chips" style="margin-top:6px">${p.excluded.map((n) => `<span class="room ex mini">${n}</span>`).join("")}</div>` : ""}</div>
   ${projTom}
   <div class="actions">
    ${isProp ? `<div class="row"><button class="btn" data-act="rebalance">⚖ Rééquilibrer (garde mes déplacements)</button><button class="btn" data-act="regen">🎲 Nouveau tirage (efface mes déplacements)</button><button class="btn d" data-act="discard">Abandonner cette proposition</button></div><div class="stickbar"><button class="btn g big" data-act="validate" ${p.errors.length ? "disabled" : ""}>VALIDER LA RÉPARTITION</button></div>` :
@@ -432,6 +433,7 @@ function vSettings() {
    <label>Numéro de passe<br><select id="s_pm"><option value="manual" ${s.passe_mode === "manual" ? "selected" : ""}>À écrire à la main (vide)</option><option value="sequence" ${s.passe_mode === "sequence" ? "selected" : ""}>Numéroté 1, 2, 3… automatiquement</option></select></label>
    <label>Mode par défaut d'une nouvelle journée<br><select id="s_ds"><option value="1" ${s.default_strict ? "selected" : ""}>Strict (jamais au-delà de la limite)</option><option value="0" ${!s.default_strict ? "selected" : ""}>Flexible (dépassement signalé)</option></select></label>
    <label>Nom de l'hôtel (en-tête des feuilles)<br><input type="text" id="s_h" value="${h(s.hotel)}" style="width:100%"></label></div>
+   <div class="opt" style="margin-top:12px"><div class="lab"><b>Twin / DBL aussi sur les étages 2 et 3</b><span>Désactivé par défaut : les étages 2 et 3 sont toujours DBL. Activez-le si la configuration change : ces étages deviennent modifiables (et à confirmer) comme le 1er. En le désactivant, ils repassent tous en DBL.</span></div><label><input type="checkbox" id="s_f23" ${s.floors23_edit ? "checked" : ""}> Activé</label></div>
    <p class="small muted">Poids des chambres : toutes les chambres valent 1 unité (DBL, Twin, HAN, DSCZ). PC = ${s.pc_units} unités (règle fixe).</p>
    <label>Tâches du PC (une par ligne)<br><textarea id="s_pc">${h(s.pc_tasks.join("\n"))}</textarea></label>
    <div style="margin-top:10px"><button class="btn p" data-act="saveRules">Enregistrer les règles</button></div></div>`;
@@ -576,7 +578,8 @@ const A = {
   async newVersion() { if (!confirm("Créer une nouvelle version modifiable ? La version validée actuelle reste conservée tant que la nouvelle n'est pas validée.")) return; if (await run(() => api("POST", "/api/plan/newversion", { date: S.date }))) await reload(); },
   async openDay(d) { S.date = d.d; $("#date").value = S.date; await reload(); go("result"); },
   async saveRules() {
-    const body = { cap: +$("#s_cap").value, margin_pct: +$("#s_mp").value, margin_min: +$("#s_mm").value, passe_mode: $("#s_pm").value, default_strict: $("#s_ds").value === "1", hotel: $("#s_h").value, pc_tasks: $("#s_pc").value.split("\n") };
+    const body = { cap: +$("#s_cap").value, margin_pct: +$("#s_mp").value, margin_min: +$("#s_mm").value, passe_mode: $("#s_pm").value, default_strict: $("#s_ds").value === "1", hotel: $("#s_h").value, pc_tasks: $("#s_pc").value.split("\n"), floors23_edit: $("#s_f23").checked };
+    if (S.st.settings.floors23_edit && !body.floors23_edit && !confirm("Désactiver cette option remet TOUTES les chambres des étages 2 et 3 en DBL. Continuer ?")) return;
     if (await run(() => api("POST", "/api/settings", body), "Règles enregistrées.")) await reload();
   },
   toggleScen: () => { S.allScen = !S.allScen; render(); },
