@@ -14,6 +14,11 @@
     "chauffage/climatisation après le ménage s'il s'agit d'une recouche et s'assurer que la fenêtre est fermée - " +
     "Température de consigne été / hiver 19°";
   // Textes de la feuille, par langue (fr = langue d'origine ; en = pour les personnes qui ne lisent pas le français)
+  const TASK_EN = {
+    "Nettoyer l'accueil (comptoir, sol, vitres)": "Clean reception (counter, floor, windows)", "Passer l'aspirateur (hall, couloirs, escaliers)": "Vacuum (lobby, corridors, stairs)",
+    "Toilettes du bas (réception)": "Downstairs toilets (reception)", "Salle du petit-déjeuner : nettoyer et remettre en ordre": "Breakfast room: clean and tidy up",
+    "Ascenseurs : nettoyer miroirs, sol et boutons": "Lifts: clean mirrors, floor and buttons", "Essuyer les surfaces et le mobilier du hall": "Wipe surfaces and furniture in the lobby",
+    "Vitres et portes d'entrée": "Windows and entrance doors", "Poubelles intérieures": "Indoor bins", "Poubelles côté parking": "Bins on the car park side" };
   const TXT = {
     fr: { title: "FEUILLE DE TRAVAIL · FEMMES DE CHAMBRE", date: "DATE", passe: "PASSE n°", taken: "PASSE PRIS · NOM + SIGNATURE FEMME DE CHAMBRE",
       stats: ["Chambres", "Départs", "Recouches", "Twin", "DBL"], pc: "+ PC", todo: "À FAIRE", rooms: "CHAMBRES À NETTOYER",
@@ -199,7 +204,7 @@
       c.setFillColor(C.PCBG); c.setStrokeColor(C.ACCENT); c.setLineWidth(1);
       c.roundRect(x0, y - pcH, x1 - x0, pcH, 1.5 * mm, 1, 1);
       T(c, x0 + 3 * mm, y - 5 * mm, L.pcTitle, 9, true, C.ACCENT);
-      (tasks.length ? tasks : [L.pcNone]).forEach((t, i) => {
+      (tasks.length ? tasks.map((t) => (sh.lang === "en" && TASK_EN[t]) || t) : [L.pcNone]).forEach((t, i) => {
         const ty = y - 5 * mm - (i + 1) * 5.2 * mm + 1.2 * mm;
         if (tasks.length) { c.setStrokeColor(C.BLACK); c.setLineWidth(0.6); c.rect(x0 + 4 * mm, ty - 0.4 * mm, 3.4 * mm, 3.4 * mm, 0, 1); }
         T(c, x0 + 10 * mm, ty, t, 9, false, C.BLACK);

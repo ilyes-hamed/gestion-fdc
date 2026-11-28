@@ -14,7 +14,7 @@ const VIEWS = [
 const S = { date: localToday(), view: "home", st: null, reportSel: new Set(), reports: null, editFdc: null, selSeed: null, importInfo: null, histSel: null, bk: null, audit: null, setTab: "appearance", archives: [], arch: null, manOpen: false };
 
 function localToday() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-function frDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+function frDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(window.FDCI18N ? FDCI18N.locale() : "fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
 function floorOf(n) { return Math.floor(n / 100); }
 
 async function api(method, path, body, raw) {
@@ -86,7 +86,7 @@ function render() {
 }
 function labelCells() {
   document.querySelectorAll("#main table").forEach((t) => {
-    const heads = [...t.querySelectorAll("thead th")].map((x) => x.textContent.replace(/\s+/g, " ").trim());
+    const heads = [...t.querySelectorAll("thead th")].map((x) => FDCI18N.tr(x.textContent.replace(/\s+/g, " ").trim()));
     t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.children.length && !td.textContent.trim()) td.innerHTML = ""; if (!td.hasAttribute("data-l")) td.setAttribute("data-l", td.colSpan > 1 ? "" : (heads[i] || "")); }));
   });
 }
@@ -292,13 +292,15 @@ function vPrep() {
    <div class="kpi"><b>${c.tw}</b><span>Twin</span></div><div class="kpi"><b>${c.db}</b><span>Double</span></div><div class="kpi"><b>${c.excl}</b><span>exclues</span></div><div class="kpi"><b>${present.length}</b><span>FDC présentes</span></div></div>
    <p class="small muted" style="margin:10px 0 0">Fichier : ${h(d.import_name || "—")} · ${present.map((i) => h(names[i])).join(", ") || "aucune FDC sélectionnée"}</p></div>
   <h2>Options</h2><div class="card">
-   <div class="row"><b>Limite de ${st.settings.cap} unités :</b>
+   <div class="col"><b>Limite de ${st.settings.cap} unités :</b>
     <label><input type="radio" name="mode" value="1" data-change="strict" ${d.strict ? "checked" : ""} ${ed ? "" : "disabled"}> <b>Strict</b> (jamais au-delà)</label>
     <label><input type="radio" name="mode" value="0" data-change="strict" ${!d.strict ? "checked" : ""} ${ed ? "" : "disabled"}> <b>Flexible</b> (dépassement signalé)</label></div>
    <div class="sep"></div>
    <div class="row"><label><input type="checkbox" data-change="pcon" ${d.pc_on ? "checked" : ""} ${ed ? "" : "disabled"}> <b>PC aujourd'hui</b> (= ${st.settings.pc_units} unités de charge, affiché « + PC »)</label>
     ${d.pc_on ? `<label class="right">Réalisé par : <select data-change="pcfdc" ${ed ? "" : "disabled"}><option value="">Laisser l'application proposer</option>${present.map((i) => `<option value="${i}" ${d.pc_fdc === i ? "selected" : ""}>${h(names[i])}</option>`).join("")}</select></label>` : ""}</div>
-   ${d.pc_on ? `<div class="row" style="margin-top:8px">${st.settings.pc_tasks.map((t) => `<label><input type="checkbox" data-change="pctask" data-t="${h(t)}" ${d.pc_tasks.includes(t) ? "checked" : ""} ${ed ? "" : "disabled"}> ${h(t)}</label>`).join("")}</div>` : ""}
+   ${d.pc_on ? `<div class="col" style="margin-top:8px">${st.settings.pc_tasks.map((t) => `<label><input type="checkbox" data-change="pctask" data-t="${h(t)}" ${d.pc_tasks.includes(t) ? "checked" : ""} ${ed ? "" : "disabled"}> ${h(t)}</label>`).join("")}</div>` : ""}
+   ${present.length ? `<div class="sep"></div><div class="col"><b>Étage prioritaire <span class="muted" style="font-weight:400">(facultatif)</span></b><span class="small muted">L'appli essaie de donner à cette personne des chambres de l'étage choisi. Le nombre de chambres reste équitable et la limite est respectée.</span>
+    ${present.map((i) => { const v = (d.floor_pref || {})[i]; return `<label>${h(names[i])} <select data-change="fpref" data-id="${i}" ${ed ? "" : "disabled"}><option value="">Aucun</option>${[1, 2, 3].map((n) => `<option value="${n}" ${v === n ? "selected" : ""}>${n === 1 ? "1er étage" : n + "e étage"}</option>`).join("")}</select></label>`; }).join("")}</div>` : ""}
   </div>
   <h2>Demain (estimation, facultatif)</h2><div class="card">
    <div class="row"><label>FDC prévues demain : <b>${d.present_tomorrow.length}</b></label> <button class="btn sm" data-act="go" data-v="team">modifier</button>
@@ -341,7 +343,7 @@ function vResult() {
   p.fdc_ids.forEach((f) => { const s = p.stats[f]; tot.rooms += s.rooms; tot.tw += s.twin; tot.db += s.dbl; tot.dep += s.dep; tot.rec += s.rec; tot.u += s.units; });
   const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
   const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
-  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span><span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span>
+  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span>
     <label class="small">Feuille <select data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
     <label class="right small">Passe n° <input type="text" style="width:60px" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
     <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
@@ -408,6 +410,7 @@ function vSettings() {
   const tabs = [["appearance", "🎨 Apparence"], ["anim", "✨ Animations"], ["rules", "📐 Règles"], ["backups", "💾 Sauvegardes"], ["data", "🗄 Données"], ["journal", "📜 Journal"]];
   let body = "";
   if (S.setTab === "appearance") body = `<div class="card">
+    <div class="opt"><div class="lab"><b>Langue de l'application</b><span>Langue de tous les menus, boutons et messages. Les feuilles imprimées gardent la langue choisie pour chaque personne (écran Équipe).</span></div><div class="seg" role="group">${FDCI18N.LANGS.map(([k, l]) => `<button data-act="uiLang" data-l="${k}" class="${FDCI18N.lang === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="opt"><div class="lab"><b>Thème</b><span>Auto suit le thème du téléphone.</span></div>${seg("theme", [["auto", "🌓 Auto"], ["light", "☀️ Clair"], ["dark", "🌙 Sombre"]])}</div>
     <div class="opt"><div class="lab"><b>Affichage</b><span>« Automatique » s'adapte à la taille de la fenêtre. « Ordinateur » force la grande mise en page, « Mobile » force la petite (menu ☰, colonne étroite).</span></div>${seg("layout", [["auto", "↔ Automatique"], ["pc", "🖥 Ordinateur"], ["mobile", "📱 Mobile"]])}</div>
     <div class="opt"><div class="lab"><b>Taille du texte</b></div>${seg("text", [["s", "Petit"], ["m", "Normal"], ["l", "Grand"]])}</div>
@@ -542,6 +545,7 @@ const A = {
     const p = await run(() => api("POST", "/api/plan/generate", { date: S.date }));
     if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
   },
+  uiLang(d) { FDCI18N.setLang(d.l); render(); },
   async fdcLang(d) { await run(() => api("POST", "/api/fdc/lang", { id: +d.id, lang: d.l })); await reload(); },
   async mvDo() {
     const m = S.mv, p = S.st.plan, rooms = [...m.sel].filter((n) => (p.assign_by_fdc[m.from] || []).includes(n));
@@ -654,6 +658,7 @@ const CH = {
   mvto(el) { S.mv.to = +el.value; render(); },
   mvsel(el) { const n = +el.dataset.n; el.checked ? S.mv.sel.add(n) : S.mv.sel.delete(n); render(); },
   async fdclang(el) { await run(() => api("POST", "/api/fdc/lang", { id: +el.dataset.id, lang: el.value })); await reload(); },
+  async fpref(el) { const fp = {}; document.querySelectorAll("select[data-change=fpref]").forEach((x) => { if (x.value) fp[x.dataset.id] = +x.value; }); await run(() => api("POST", "/api/day/options", { date: S.date, floor_pref: fp })); await reload(); },
   async planpc(el) { await run(() => api("POST", "/api/plan/pc", { id: S.st.plan.id, fdc: +el.value })); await reload(); },
 };
 document.addEventListener("click", (e) => {
@@ -692,6 +697,7 @@ window.addEventListener("resize", applyPrefs);
 
 /* ------------------------------------------------------------------ démarrage */
 async function init() {
+  if (window.FDCI18N) FDCI18N.start();
   const di = $("#date");
   di.value = S.date;
   di.addEventListener("change", async () => { if (!di.value) return; S.date = di.value; S.reportSel = new Set(); S.importInfo = null; await reload(); });

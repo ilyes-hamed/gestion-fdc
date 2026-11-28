@@ -4,7 +4,9 @@
   "use strict";
   const E = root.FDCEngine || (typeof require !== "undefined" ? require("./engine.js") : null);
 
-  const DEFAULT_PC_TASKS = ["Toilettes du bas (réception)", "Poubelles côté parking", "Poubelles intérieures"];
+  const DEFAULT_PC_TASKS = ["Nettoyer l'accueil (comptoir, sol, vitres)", "Passer l'aspirateur (hall, couloirs, escaliers)", "Toilettes du bas (réception)",
+    "Salle du petit-déjeuner : nettoyer et remettre en ordre", "Ascenseurs : nettoyer miroirs, sol et boutons", "Essuyer les surfaces et le mobilier du hall",
+    "Vitres et portes d'entrée", "Poubelles intérieures", "Poubelles côté parking"];
   const INIT_TWIN = new Set([101, 102, 103, 106, 108, 109, 110]);
   const INIT_DBL = new Set([104, 105, 107, 111, 112, 114, 115, 116, 117, 118, 119, 120, 122]);
   const INIT_UNSURE = new Set([116, 117, 119]);
@@ -69,6 +71,7 @@
         if (d.sheets_at === undefined) d.sheets_at = null;
         if (d.report_sel === undefined) d.report_sel = [];
         if (d.report_done === undefined) d.report_done = 0;
+        if (d.floor_pref === undefined) d.floor_pref = {};
       }
       for (const r of this.room_t) if (r.bed_dirty === undefined) r.bed_dirty = 0;
     }
@@ -92,6 +95,11 @@
       const defaults = { cap: "15", margin_pct: "10", margin_min: "2", pc_tasks: js(DEFAULT_PC_TASKS), passe_mode: "manual",
         hotel: "ibis Paris Gennevilliers", default_strict: "1", backup_on_start: "1", keep_backups: "40" };
       for (const k of Object.keys(defaults)) if (this.settings_t[k] === undefined) this.settings_t[k] = defaults[k];
+      if (this.settings_t.pc_tasks_v2 === undefined) {          // une seule fois : ajoute les tâches usuelles du PC (parties communes) à la liste existante, sans rien retirer
+        const cur = jp(this.settings_t.pc_tasks), have = new Set(cur);
+        this.settings_t.pc_tasks = js(DEFAULT_PC_TASKS.filter((t) => !have.has(t)).length ? DEFAULT_PC_TASKS.concat(cur.filter((t) => !DEFAULT_PC_TASKS.includes(t))) : cur);
+        this.settings_t.pc_tasks_v2 = "1";
+      }
     }
 
     settings() {
@@ -195,7 +203,7 @@
       const pres = [...new Set((presence || []).filter((f) => this.fdc_t.some((x) => x.id === f && x.active === 1)))].sort((a, b) => a - b);
       this.day_t.push({ date, import_name: null, import_at: null, report_date: null, strict: this.settings().default_strict ? 1 : 0, pc_on: 0,
         pc_tasks: [], pc_fdc: null, present_today: pres, present_tomorrow: [], tomorrow_rooms: null, bed_checked: 0, excl_checked: 0,
-        created: now(), updated: now(), finished_at: null, sheets_at: null, report_sel: [], report_done: 0 });
+        created: now(), updated: now(), finished_at: null, sheets_at: null, report_sel: [], report_done: 0, floor_pref: {} });
       for (const n of (exclusions || [])) if (!this.exclusion_t.some((e) => e.date === date && e.number === n)) this.exclusion_t.push({ date, number: n, ack: 0 });
       this.audit("day_create", date); this.commit();
       return true;
@@ -273,6 +281,16 @@
       if ("pc_fdc" in kw) {
         const v = kw.pc_fdc;
         d.pc_fdc = (v === null || v === "" || v === 0) ? null : toInt(v); sets.push("pc_fdc=?"); vals.push(d.pc_fdc);
+      }
+      if (kw.floor_pref !== undefined && kw.floor_pref !== null) {
+        const fp = {};
+        for (const k of Object.keys(kw.floor_pref)) {
+          const v = kw.floor_pref[k]; if (v === null || v === "" || v === 0) continue;
+          if (![1, 2, 3].includes(toInt(v))) throw new UserError("Étage prioritaire : choisissez 1, 2 ou 3 (ou aucun).");
+          if (!this.fdc_t.some((x) => x.id === toInt(k))) throw new UserError("Personne introuvable.");
+          fp[String(toInt(k))] = toInt(v);
+        }
+        d.floor_pref = fp; sets.push("floor_pref=?"); vals.push(pyDumps(fp));
       }
       if (kw.bed_checked !== undefined && kw.bed_checked !== null) { d.bed_checked = kw.bed_checked ? 1 : 0; sets.push("bed_checked=?"); vals.push(d.bed_checked); }
       if (kw.excl_checked !== undefined && kw.excl_checked !== null) { d.excl_checked = kw.excl_checked ? 1 : 0; sets.push("excl_checked=?"); vals.push(d.excl_checked); }
@@ -497,7 +515,8 @@
       let locks = {};
       if (keepLocks && old) { const l = jp(old.data).locks || {}; for (const k of Object.keys(l)) locks[parseInt(k, 10)] = l[k]; }
       const pcFdc = day.pc_on && present.includes(day.pc_fdc) ? day.pc_fdc : null;
-      const opts = { strict: !!day.strict, pc_on: !!day.pc_on, pc_fdc: pcFdc, cap: s.cap };
+      const fpref = {}; for (const k of Object.keys(day.floor_pref || {})) if (present.includes(Number(k))) fpref[k] = day.floor_pref[k];
+      const opts = { strict: !!day.strict, pc_on: !!day.pc_on, pc_fdc: pcFdc, cap: s.cap, floor_pref: fpref };
       const res = E.allocate(toAssign, present, opts, this.history(date), locks, seed === undefined ? null : seed);
       if (stale.length) res.warnings.push("Report ignoré (plus reportable : exclue, recouche ou retirée) : " + stale.join(", "));
       const data = this._build_data(date, day, present, fdcs, drs, beds, reported, res, locks, s);
@@ -513,7 +532,7 @@
       const data = {
         date, fdc_ids: present, fdc_names: names, assign, reported, unassigned: res.unassigned, pc_fdc: res.pc_fdc,
         pc_tasks: day.pc_on ? day.pc_tasks : [], beds: kv((n) => beds[n]), cats: kv((n) => info[n].cat), ls: kv((n) => !!info[n].ls),
-        locks: lk, opts: { strict: !!day.strict, pc_on: !!day.pc_on, cap: s.cap },
+        locks: lk, opts: Object.assign({ strict: !!day.strict, pc_on: !!day.pc_on, cap: s.cap }, Object.keys(day.floor_pref || {}).some((k) => present.includes(Number(k))) ? { floor_pref: Object.fromEntries(Object.entries(day.floor_pref).filter(([k]) => present.includes(Number(k)))) } : {}),
         forecast: { rooms: day.tomorrow_rooms, fdc: day.present_tomorrow }, gen_warnings: res.warnings,
         excluded: this._excl_numbers(date), passe: pas,
       };
@@ -639,7 +658,7 @@
       const toAssign = drs.filter((r) => !reported.has(r.number)).map((r) => ({ number: r.number, cat: r.cat, ls: !!r.ls, bed: beds[r.number] }));
       const locks = {};
       if (keepManual) for (const k of Object.keys(data.locks)) locks[parseInt(k, 10)] = data.locks[k];
-      const opts = { strict: data.opts.strict, pc_on: data.opts.pc_on, pc_fdc: data.pc_fdc === undefined ? null : data.pc_fdc, cap: data.opts.cap };
+      const opts = { strict: data.opts.strict, pc_on: data.opts.pc_on, pc_fdc: data.pc_fdc === undefined ? null : data.pc_fdc, cap: data.opts.cap, floor_pref: data.opts.floor_pref || {} };
       const res = E.allocate(toAssign, data.fdc_ids, opts, this.history(date), locks, seed === undefined ? null : seed);
       data.assign = {}; for (const n of Object.keys(res.assign)) data.assign[n] = res.assign[n];
       data.unassigned = res.unassigned; data.pc_fdc = res.pc_fdc; data.gen_warnings = res.warnings;

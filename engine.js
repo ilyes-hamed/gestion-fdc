@@ -151,6 +151,8 @@
 
   // --------------------------------------------------------------------------
   const W_DEP = 30.0, W_TWIN = 30.0, W_BREAK = 5.0, W_FLOOR = 6.0, W_HIST = 1.0, W_BIAS = 0.3;
+  const W_PREF = 15.0;                 // étage prioritaire choisi à la main : préférence douce (par chambre hors de l'étage choisi)
+  let curFP = {};                      // préférences d'étage du tirage en cours {FDC: 1|2|3} (vide = comportement d'origine, identique à Python)
 
   function suggestPc(fdcIds, history, rng) {
     return sortedBy(fdcIds, (f) => [hget(history, f, "pc_count", 0), hget(history, f, "extra_bal", 0.0), rng.random()])[0];
@@ -223,13 +225,18 @@
 
     const lockedNum = {};
     for (const n of Object.keys(lk)) lockedNum[n] = lk[n];
+    const fp = {};
+    for (const key of Object.keys(opts.floor_pref || {})) { const v = Number(opts.floor_pref[key]); if (idset.has(Number(key)) && (v === 1 || v === 2 || v === 3)) fp[Number(key)] = v; }
     let best = null;
-    for (let i = 0; i < restarts; i++) {
-      let assign = initial(pool, info, fdcIds, quotas, lockedNum, history, rng);
-      assign = improve(assign, pool, info, fdcIds, quotas, lockedNum, history, pcFdc, rng, attempts);
-      const c = totalCost(assign, pool, info, fdcIds, quotas, history);
-      if (best === null || c < best[0] - 1e-9) best = [c, assign];
-    }
+    curFP = fp;
+    try {
+      for (let i = 0; i < restarts; i++) {
+        let assign = initial(pool, info, fdcIds, quotas, lockedNum, history, rng);
+        assign = improve(assign, pool, info, fdcIds, quotas, lockedNum, history, pcFdc, rng, attempts);
+        const c = totalCost(assign, pool, info, fdcIds, quotas, history);
+        if (best === null || c < best[0] - 1e-9) best = [c, assign];
+      }
+    } finally { curFP = {}; }
     const assign = best[1];
     if (strict) {
       for (const f of fdcIds) {
@@ -281,7 +288,7 @@
       }
     }
     const pref = (f) => {
-      const p = hget(history, f, "pref_floor", null);
+      const p = curFP[f] !== undefined ? curFP[f] : hget(history, f, "pref_floor", null);
       return (p === 2 ? 0.0 : p === 3 ? 1.0 : 0.5) + rng.random() * 0.45;
     };
     const order = sortedBy(fdcIds, pref);
@@ -308,6 +315,8 @@
     const a = dep - q * D / N, b = tw - q * T / N;
     let c = W_DEP * (a * a) + W_TWIN * (b * b);
     c += W_BIAS * hget(history, f, "dep_bal", 0.0) * dep + W_BIAS * hget(history, f, "twin_bal", 0.0) * tw;
+    const mp = curFP[f];
+    if (mp !== undefined) { let off = 0; for (const n of arr) if (floorOf(n) !== mp) off++; c += W_PREF * off; }
     const hi = arr.filter((n) => orderIdx[n] !== undefined).map((n) => orderIdx[n]).sort((x, y) => x - y);
     if (hi.length) {
       let runs = 1;
@@ -316,7 +325,7 @@
       const fls = new Set();
       for (const n of arr) if (floorOf(n) !== 1) fls.add(floorOf(n));
       if (fls.size > 1) c += W_FLOOR;
-      const p = hget(history, f, "pref_floor", null);
+      const p = mp !== undefined ? null : hget(history, f, "pref_floor", null);   // choix manuel du jour : remplace la tendance de l'historique
       if (p === 2 || p === 3) {
         let cnt = 0;
         for (const n of arr) { const fo = floorOf(n); if (fo !== 1 && fo !== p) cnt++; }

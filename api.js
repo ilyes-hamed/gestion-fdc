@@ -94,7 +94,7 @@
         case "POST /api/day/forecast": return c.set_forecast(need(b, "date"), b.rooms);
         case "POST /api/day/options": {
           const kw = {};
-          for (const k of ["strict", "pc_on", "pc_tasks", "pc_fdc", "bed_checked", "excl_checked"]) if (k in b) kw[k] = b[k];
+          for (const k of ["strict", "pc_on", "pc_tasks", "pc_fdc", "floor_pref", "bed_checked", "excl_checked"]) if (k in b) kw[k] = b[k];
           c.set_options(need(b, "date"), kw); return { ok: true };
         }
         case "POST /api/day/exclude": c.set_excluded(need(b, "date"), need(b, "number"), need(b, "excluded")); return { ok: true };
