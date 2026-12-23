@@ -672,7 +672,7 @@
       const data = jp(row.data), o = {};
       for (const k of Object.keys(todo || {})) {
         if (!data.fdc_ids.includes(toInt(k))) continue;
-        const lines = String(todo[k]).replace(/\r/g, "").split("\n").map((l) => l.trim().slice(0, 140)).filter((l) => l).slice(0, 8);
+        const lines = String(todo[k]).replace(/\r/g, "").split("\n").map((l) => l.trim().slice(0, 140)).filter((l) => l).slice(0, 12);
         if (lines.length) o[String(k)] = lines.join("\n");
       }
       data.todo = o;

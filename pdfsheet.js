@@ -161,12 +161,19 @@
     const rooms = sh.rooms;
     let pcH = 0;
     if (sh.pc) { const tasks = sh.pc_tasks || []; pcH = tasks.length ? (7 + 5.2 * (tasks.length > 4 ? Math.ceil(tasks.length / 2) : tasks.length)) * mm : 9 * mm; }
-    const nTodo = Math.max(4, Math.min(8, String(sh.todo || "").split("\n").filter((l) => l.trim()).length)), autoH = (6 + 8 * nTodo + 2) * mm, noteH = 9 * mm;
-    const avail = top - (M + 6 * mm) - autoH - noteH - pcH - 5 * mm;
-    const nRows = Math.max(18, rooms.length);
-    const headH = 8 * mm;
-    let rh = Math.min(7.6 * mm, (avail - headH - 6 * mm) / nRows);
-    rh = Math.max(rh, 4.0 * mm);
+    const nLines = String(sh.todo || "").split("\n").filter((l) => l.trim()).length, nCols = nLines > 4 ? 2 : 1;
+    const nTodo = Math.max(4, Math.ceil(Math.min(12, nLines) / nCols)), noteH = 9 * mm;     // au-delà de 4 lignes saisies, le cadre se coupe en deux colonnes
+    const nRows = Math.max(18, rooms.length), headH = 8 * mm;
+    // le cadre « tâches » rétrécit (8 → 6,5 → 5,5 mm par ligne) quand la feuille est très chargée : rien ne doit jamais se chevaucher
+    let lineH = 8 * mm, autoH = 0, avail = 0, rh = 0;
+    for (const lh of [8, 6.5, 5.5]) {
+      lineH = lh * mm; autoH = 6 * mm + lineH * nTodo + 2 * mm;
+      avail = top - (M + 11 * mm) - autoH - noteH - pcH - (sh.pc ? 6 : 3) * mm;
+      rh = (avail - headH - 6 * mm) / nRows;
+      if (rh >= 5.2 * mm) break;
+    }
+    rh = Math.min(7.6 * mm, rh);
+    rh = Math.max(rh, 3.4 * mm);
     // ordre : COCHER · N° · LIT · DEP · REC · ACTIONS · REFUS / NPD (la case à cocher est au début de la ligne)
     const cw = [18 * mm, 17 * mm, 12 * mm, 12 * mm, 12 * mm, 26 * mm, leftW - (18 + 17 + 12 * 3 + 26) * mm];
     const labels = [L.cols[5], L.cols[0], L.cols[1], L.cols[2], L.cols[3], L.cols[4], L.cols[6]];
@@ -185,8 +192,8 @@
       for (const w of cw) { c.setStrokeColor(C.LINE); c.setLineWidth(0.4); c.rect(xx, ry, w, rh, 0, 1); xx += w; }
       if (i < rooms.length) {
         const r = rooms[i];
-        const fs = rh > 6 * mm ? 11 : 9;
-        T(c, x0 + cw[0] + cw[1] / 2, ry + rh / 2 - fs * 0.17, String(r.number), fs, true, C.BLACK, "c");
+        const fs = Math.max(6.5, Math.min(11, rh / mm * 1.55));
+        T(c, x0 + cw[0] + cw[1] / 2, ry + rh / 2 - fs * 0.34, String(r.number), fs, true, C.BLACK, "c");
         const lit = r.bed === "TWIN" ? "TWIN" : "DBL";
         T(c, x0 + cw[0] + cw[1] + cw[2] / 2, ry + rh / 2 - 1, lit, 6.5, r.bed === "TWIN", r.bed === "TWIN" ? C.ACCENT : C.GREY, "c");
         const markX = x0 + cw[0] + cw[1] + cw[2] + (r.cat === "DEP" ? cw[3] / 2 : cw[3] + cw[4] / 2);
@@ -237,18 +244,19 @@
     wrapped(c, (x0 + x1) / 2, y - 3 * mm, x1 - x0, L.heat, 6.8, false, C.BLACK, 8);
     y -= noteH;
     // cadre « tâches à effectuer » : lignes pointillées, vide (à remplir à la main) ou rempli avec le texte saisi dans le logiciel
-    { const bh = autoH, lines = (sh.todo || "").split("\n").map((l) => l.trim()).filter((l) => l).slice(0, 8);
+    { const bh = autoH, lines = (sh.todo || "").split("\n").map((l) => l.trim()).filter((l) => l).slice(0, 12);
       c.setFillColor(C.NAVY); c.rect(x0, y - 6 * mm, x1 - x0, 6 * mm, 1, 0);
       T(c, (x0 + x1) / 2, y - 4.2 * mm, L.tasks, 8.5, true, C.WHITE, "c");
       c.setStrokeColor(C.LINE); c.setLineWidth(0.4);
       c.rect(x0, y - bh, x1 - x0, bh - 6 * mm, 0, 1);
-      const n = nTodo, step = (bh - 6 * mm) / n;
-      for (let i = 0; i < n; i++) {
-        const ly = y - 6 * mm - (i + 1) * step;
-        if (i < n - 1) { c.page.drawLine({ start: { x: x0 + 2 * mm, y: ly }, end: { x: x1 - 2 * mm, y: ly }, thickness: 0.6, color: c._rgb(C.LIGHT), dashArray: [0.8, 3] }); }
-        T(c, x0 + 2.2 * mm, ly + 1.8 * mm, String(i + 1), 6.5, false, C.LIGHT);
-        const t = lines[i];
-        if (t) { let fs = 10.5; const maxW = x1 - x0 - 11 * mm; while (fs > 6 && c.width(t, fs, false) > maxW) fs -= 0.3; T(c, x0 + 6.5 * mm, ly + 1.8 * mm, t, fs, false, hex("#16356b")); }
+      const n = nTodo, step = lineH, cwid = (x1 - x0) / nCols;
+      if (nCols === 2) { c.setStrokeColor(C.LINE); c.setLineWidth(0.5); c.line(x0 + cwid, y - 6 * mm, x0 + cwid, y - bh); }
+      for (let col = 0; col < nCols; col++) for (let i = 0; i < n; i++) {
+        const lx = x0 + col * cwid, ly = y - 6 * mm - (i + 1) * step, idx = col * n + i;
+        if (i < n - 1) { c.page.drawLine({ start: { x: lx + 2 * mm, y: ly }, end: { x: lx + cwid - 2 * mm, y: ly }, thickness: 0.6, color: c._rgb(C.LIGHT), dashArray: [0.8, 3] }); }
+        T(c, lx + 2.2 * mm, ly + 1.8 * mm, String(idx + 1), 6.5, false, C.LIGHT);
+        const t = lines[idx];
+        if (t) { let fs = 10.5; const maxW = cwid - 11 * mm; while (fs > 6 && c.width(t, fs, false) > maxW) fs -= 0.3; T(c, lx + 6.5 * mm, ly + 1.8 * mm, t, fs, false, hex("#16356b")); }
       }
       y -= bh; }
     T(c, x0, M + 6.5 * mm - 4 * mm + 4 * mm, L.returned, 7, true, C.NAVY);

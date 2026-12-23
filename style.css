@@ -127,7 +127,7 @@ td.c,th.c{text-align:center}
 code{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:13px}
 a{color:var(--head)}
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--soft);color:var(--head);white-space:nowrap}
-.tag.dep{background:var(--depbg);color:var(--dep)}.tag.rec{background:var(--recbg);color:var(--rec)}.tag.ls{background:var(--warnbg);color:var(--warn)}
+.tag.dep{background:var(--badbg);color:var(--bad)}.tag.rec{background:var(--recbg);color:var(--rec)}.tag.ls{background:var(--warnbg);color:var(--warn)}
 .tag.tw{background:var(--badbg);color:var(--bad)}.tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}.tag.warn{background:var(--warnbg);color:var(--warn)}
 .msg{border-radius:13px;padding:11px 15px;margin:0 0 13px;border:1px solid}
 .msg.bad{background:var(--badbg);border-color:var(--badline);color:var(--badink)}.msg.warn{background:var(--warnbg);border-color:var(--warnline);color:var(--warnink)}
@@ -165,7 +165,7 @@ a{color:var(--head)}
 .step .t{flex:1;min-width:0}.step .t small{display:block;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:3px 9px;font-weight:700;display:inline-flex;gap:6px;align-items:center;transition:border-color .12s,transform .1s}
-.chip:hover{border-color:var(--head);transform:translateY(-1px)}.chip.dep,.chip.rec{--tc:var(--dep);padding:0 11px 0 0;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-height:38px;gap:6px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--card);box-shadow:var(--shadow)}
+.chip:hover{border-color:var(--head);transform:translateY(-1px)}.chip.dep,.chip.rec{--tc:var(--bad);padding:0 11px 0 0;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-height:38px;gap:6px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--card);box-shadow:var(--shadow)}
 .chip.rec{--tc:var(--rec)}
 .chip.dep::before,.chip.rec::before{content:"D";font-size:15px;line-height:1;font-weight:800;color:var(--card);background:var(--tc);align-self:stretch;display:flex;align-items:center;justify-content:center;width:30px;padding:0 10px 0 2px;margin-right:-4px;flex:none;box-sizing:border-box;-webkit-mask:radial-gradient(circle 22px at calc(100% + 12px) 50%,transparent 97%,#000 100%);mask:radial-gradient(circle 22px at calc(100% + 12px) 50%,transparent 97%,#000 100%)}
 .chip.rec::before{content:"R"}
