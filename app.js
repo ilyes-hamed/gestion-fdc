@@ -161,64 +161,103 @@ function vHome() {
 /* ------------------------------------------------------------------ Mode Simple, aide, bascule */
 const HELP = [
  [
-  "Les 5 gestes de la journée (mode Simple)",
+  "Une journée en 5 gestes (mode Simple)",
   [
-   "1. Touchez le prénom des femmes de chambre qui travaillent aujourd'hui. Pour ajouter quelqu'un de nouveau, écrivez son prénom puis touchez « Ajouter ».",
-   "2. Touchez « Choisir le fichier PDF » et prenez le fichier des chambres sales (Détails du ménage). L'application lit les chambres toute seule.",
-   "3. Choisissez Strict (jamais plus que la limite) ou Flexible (on peut dépasser, c'est signalé), puis dites si vous voulez le PC aujourd'hui.",
-   "4. Touchez « Générer la répartition ». Vous voyez le résultat : vous pouvez le vérifier, déplacer des chambres, puis le valider.",
-   "5. Une fois validée, touchez « Feuilles » pour imprimer ou enregistrer la feuille PDF de chaque femme de chambre."
+   "Qui travaille ? Touchez les prénoms des personnes présentes. Exemple : Kelvin, Céline et Sam sont là → touchez ces trois prénoms, ils se cochent ✓. Pour une nouvelle personne : écrivez son prénom puis « Ajouter ».",
+   "Étage prioritaire (facultatif). Exemple : Céline préfère l'étage 2 → choisissez « 2e étage » à côté de son prénom. Elle recevra surtout des chambres de cet étage, sans avoir plus de chambres que les autres. Laissez « Aucun » si peu importe.",
+   "Le fichier. Touchez « Choisir le fichier PDF » et prenez le PDF « Détails du ménage ». L'application lit toute seule les chambres, les départs (DEP) et les recouches (REC).",
+   "Strict ou flexible ? Exemple avec une limite de 15 : en Strict, personne n'aura plus de 15 unités. En Flexible, une personne peut dépasser, et l'application vous le signale.",
+   "PC aujourd'hui ? Choisissez Oui ou Non. L'application désigne elle-même qui s'en occupe (la personne la moins chargée).",
+   "Générer, vérifier, valider. Touchez « Générer la répartition », regardez le résultat, déplacez une chambre si besoin, puis « Valider ». Ensuite, « Feuilles » pour imprimer."
   ]
  ],
  [
-  "Comment l'application répartit les chambres",
+  "Lire une chambre (les pastilles)",
   [
-   "Chaque chambre compte pour 1. Le PC compte pour 3.",
-   "Le but est que chacune ait presque la même charge. L'application garde aussi la mémoire des jours précédents pour que ce soit équitable dans le temps.",
-   "L'étage 1 est distribué en premier, puis les étages 2 et 3 par blocs cohérents."
+   ["chips"],
+   "La lettre sur la bande de gauche indique le type : D (bleu) = départ, R (vert) = recouche. Le numéro est celui de la chambre.",
+   "Exemple : « 108 T » = chambre 108, départ, lits jumelés (Twin). « 116 » = chambre 116, recouche, lit double (DBL). « LS » = traitée comme un départ."
+  ]
+ ],
+ [
+  "Comment la charge est calculée",
+  [
+   "Chaque chambre compte pour 1, Twin ou DBL, départ ou recouche. Le PC compte pour 3. Exemple : 12 chambres + le PC = 15 unités, donc la limite de 15 est atteinte.",
+   "Le but : que chacune ait presque la même charge, et que ce soit équitable d'un jour à l'autre (l'application se souvient des jours précédents). L'étage 1 est distribué en premier, puis les étages 2 et 3 par blocs cohérents."
+  ]
+ ],
+ [
+  "Le PC et ses tâches",
+  [
+   "En mode Avancé (écran Préparation), cochez les tâches du PC. Exemple : cochez « Poubelles côté parking » et « Toilettes du bas (réception) » : elles s'impriment sur la feuille avec une case à cocher.",
+   "Si vous ne cochez aucune tâche, la feuille affiche simplement « PC À EFFECTUER ». En mode Simple, toutes les tâches habituelles sont prises."
+  ]
+ ],
+ [
+  "Les tâches à effectuer sur la feuille",
+  [
+   "Chaque feuille contient un cadre « TÂCHES À EFFECTUER ». Deux façons de l'utiliser :",
+   "A. Le laisser vide : imprimez la feuille, le cadre est vide (lignes en pointillés), vous écrivez à la main.",
+   "B. L'écrire dans l'appli : sur l'écran Répartition, dans la carte de la personne, remplissez « Tâches à effectuer » (une tâche par ligne). Exemple : « Couloir étage 2 à aspirer » puis à la ligne « Linge sale étage 3 : descendre ». Ces lignes s'impriment dans le cadre. C'est possible même après la validation, tant que la journée n'est pas terminée."
+  ]
+ ],
+ [
+  "Corriger la répartition",
+  [
+   "Pour déplacer une chambre, touchez son numéro puis choisissez la personne. Exemple : la 204 va de Sam à Kelvin → touchez « 204 », choisissez Kelvin.",
+   "Si une personne a trop de chambres, l'application vous prévient en orange ou en rouge. Rien n'est définitif avant « Valider ». Après validation, « Modifier (nouvelle version) » permet de corriger."
   ]
  ],
  [
   "Les règles à connaître",
   [
-   "Twin ou DBL vient toujours de votre configuration (écran Étage 1), jamais du PDF.",
-   "Les étages 2 et 3 sont toujours DBL, sauf si vous activez l'option dans Paramètres › Règles.",
-   "Une chambre exclue n'est jamais attribuée ni comptée.",
-   "Seuls les départs (DEP) et les LS peuvent être reportés au lendemain, jamais une recouche.",
-   "En mode Strict, personne ne dépasse la limite d'unités."
+   "Twin ou DBL vient toujours de votre configuration (écran Étage 1), jamais du PDF. Les étages 2 et 3 sont toujours DBL, sauf si vous activez l'option dans Paramètres › Règles.",
+   "Une chambre exclue n'est jamais attribuée ni comptée. Seuls les départs (DEP) et les LS peuvent être reportés au lendemain, jamais une recouche.",
+   "Exemple de report : il reste 3 départs que personne ne peut faire dans la limite → en mode Avancé, choisissez-les comme reports : ils s'ajoutent au travail de demain."
   ]
  ],
  [
-  "Après la répartition",
+  "Mode Simple ou Avancé",
   [
-   "Vérifiez les chambres de chaque personne. Pour en changer, utilisez le cadre « Déplacer des chambres » ou touchez un numéro.",
-   "Touchez « Valider » quand c'est bon : la répartition est alors protégée.",
-   "Dans « Feuilles », choisissez Imprimer ou Enregistrer. La langue de chaque feuille (FR ou EN) se règle dans l'équipe.",
-   "En fin de journée, touchez « Terminer la journée » : tout est archivé et sauvegardé."
+   "Simple : un seul écran guidé, idéal pour aller vite. Avancé : tous les écrans (équipe, import, étage 1, exclusions, préparation, reports, historique) et tous les réglages. Changez avec le bouton Simple / Avancé en haut, à côté du ?."
   ]
  ],
  [
   "Si quelque chose bloque",
   [
    "Un message orange ou rouge explique ce qu'il reste à faire : suivez-le, le bouton Générer se débloque tout seul.",
-   "Rien n'est définitif avant la validation. Une journée validée peut être corrigée avec « Modifier (nouvelle version) ».",
-   "Les données sont gardées sur cet appareil. Pensez à exporter une sauvegarde dans Paramètres › Sauvegardes."
+   "Les données sont gardées sur cet appareil. Pensez à exporter une sauvegarde dans Paramètres › Sauvegardes. Le bouton « ? » en haut rouvre cette aide à tout moment."
   ]
  ],
  [
-  "Mode Simple ou Avancé",
+  "Petit lexique",
   [
-   "Simple : un seul écran guidé, idéal pour aller vite.",
-   "Avancé : tous les écrans (équipe, import, étage 1, exclusions, préparation, reports, historique) et tous les réglages.",
-   "Changez de mode à tout moment avec le bouton Simple / Avancé en haut de l'écran, à côté du ?.",
-   "Le bouton « ? » en haut de l'écran est toujours là pour rouvrir cette aide."
+   "FDC : femme de chambre. Exemple : « 3 FDC aujourd'hui » veut dire trois personnes qui font les chambres.",
+   "DEP : départ, le client est parti, la chambre est à refaire entièrement. REC : recouche, le client reste, la chambre est rafraîchie.",
+   "Twin : deux lits séparés. DBL : un lit double. Exemple : « 108 T » = chambre 108 en Twin.",
+   "LS : traitée comme un départ. PC : le poste commun (accueil, hall, toilettes du bas…), compté 3 unités de charge.",
+   "Passe : le numéro de la tournée de la personne, imprimé en haut de sa feuille. Exemple : « 2 » pour la deuxième passe."
+  ]
+ ],
+ [
+  "Questions fréquentes",
+  [
+   "Pourquoi une personne a-t-elle moins de chambres ? Exemple : elle a le PC (3 unités) ou un étage prioritaire. Regardez la barre de charge : toutes les barres doivent être proches.",
+   "Je me suis trompé après avoir validé : que faire ? Touchez « Modifier (nouvelle version) », corrigez, puis validez à nouveau. L'ancienne version reste dans l'historique.",
+   "La feuille doit être dans une autre langue : où ? Sur l'écran Répartition, dans la carte de la personne, choisissez « Feuille » : Français ou English.",
+   "L'appli marche-t-elle sans internet ? Oui, une fois installée. Les données restent sur l'appareil : exportez une sauvegarde de temps en temps."
   ]
  ]
 ];
 
+document.addEventListener("input", (e) => { const t = e.target; if (t && t.matches && t.matches("textarea.todo")) { const n = t.value.split("\n").filter((l) => l.trim()).length, b = document.querySelector(`[data-todon="${t.dataset.f}"]`); if (b) { b.textContent = n + "/8"; b.classList.toggle("over", n > 8); } } });
+const HELP_ICONS = ["🚀", "🔎", "⚖️", "🧹", "📝", "🔧", "📏", "🔀", "🆘", "📖", "❓"];
 function vHelp() {
-  return `<div class="row"><button class="btn" data-act="helpBack">← Retour</button></div><h1>Comment ça marche ?</h1><p class="sub">Touchez un titre pour l'ouvrir. Cette aide est toujours disponible avec le bouton ? en haut.</p>
-  ${HELP.map(([t, ps], i) => `<details class="card helpd" ${i === 0 ? "open" : ""}><summary>${h(t)}</summary><div class="col" style="margin-top:8px">${ps.map((p) => `<p style="margin:0">${h(p)}</p>`).join("")}</div></details>`).join("")}`;
+  const mini = `<div class="minisheet" data-notr aria-hidden="true"><div class="mh">TÂCHES À EFFECTUER</div><div class="ml"><i>Couloir étage 2 à aspirer</i></div><div class="ml"><i>Linge sale étage 3 : descendre</i></div><div class="ml"></div><div class="ml"></div></div>`;
+  const jump = `<div class="helpjump">${HELP.map(([t], i) => `<button data-act="helpGo" data-i="${i}"><span data-notr>${HELP_ICONS[i] || "•"}</span>${h(t)}</button>`).join("")}</div>`;
+  return `<div class="row"><button class="btn" data-act="helpBack">← Retour</button></div><h1>Comment ça marche ?</h1><p class="sub">Touchez un titre pour l'ouvrir. Chaque rubrique donne un exemple. Cette aide est toujours disponible avec le bouton ? en haut.</p>
+  <div class="helplay">${jump}<div class="helpbody">
+  ${HELP.map(([t, ps], i) => `<details class="card helpd ${i === 0 ? "steps" : ""}" id="help${i}" ${i === 0 ? "open" : ""}><summary><span class="hi" data-notr>${HELP_ICONS[i] || "•"}</span>${h(t)}</summary><div class="col" style="margin-top:10px">${ps.map((p) => Array.isArray(p) ? `<div class="chips helpchips" data-notr><span class="chip dep">108<i>T</i></span><span class="chip rec">116</span><span class="chip dep">214<i>LS</i></span><span class="chip rec">307</span></div>` : `<p class="${i >= 9 || (i !== 0 && /Exemple|Example|Przykład|Esempio/.test(p)) ? "ex" : ""}" style="margin:0">${h(p)}</p>`).join("")}${i === 4 ? mini : ""}</div></details>`).join("")}</div></div>`;
 }
 function vSimple() {
   const st = S.st, d = st.day, ed = st.editable, rd = st.readiness, rooms = st.day_rooms, ex = st.exclusions, cap = st.settings.cap;
@@ -228,7 +267,9 @@ function vSimple() {
   // 1. équipe
   const s1 = `<div class="card"><div class="sh">${no(1, nP > 0)}<b>Qui travaille aujourd'hui ?</b></div><p class="small muted" style="margin:0 0 10px">Touchez les prénoms des personnes présentes.</p>
    ${act.length ? `<div class="row" style="gap:8px">${act.map((f) => `<button class="toggle ${d.present_today.includes(f.id) ? "on" : ""}" data-act="pres" data-k="today" data-id="${f.id}">${d.present_today.includes(f.id) ? "✓ " : ""}${h(f.name)}</button>`).join("")}</div>` : `<p class="muted">Aucune personne dans la liste : ajoutez la première ci-dessous.</p>`}
-   <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div></div>`;
+   <div class="sep"></div><div class="row"><input type="text" id="newfdc" placeholder="Prénom / nom de la nouvelle personne"><button class="btn p" data-act="addFdc">Ajouter</button></div>
+   ${nP ? `<div class="sep"></div><div class="col"><b>Étage prioritaire <span class="muted" style="font-weight:400">(facultatif)</span></b><span class="small muted">Si une personne préfère un étage, l'appli essaie de lui donner des chambres de cet étage. Le nombre de chambres reste équitable.</span>
+    <div class="fpseg">${act.filter((f) => d.present_today.includes(f.id)).map((f) => { const v = (d.floor_pref || {})[f.id] || 0; return `<div class="fprow"><b>${h(f.name)}</b><div class="seg" role="group">${[[0, "Aucun"], [1, "1"], [2, "2"], [3, "3"]].map(([n, l]) => `<button data-act="fpset" data-id="${f.id}" data-v="${n}" class="${v === n ? "on" : ""}" aria-pressed="${v === n}">${l}</button>`).join("")}</div></div>`; }).join("")}</div></div>` : ""}</div>`;
   // 2. fichier
   const cnt = { dep: 0, rec: 0, ls: 0 }; rooms.forEach((r) => { if (r.cat === "DEP") cnt.dep++; else if (r.cat === "REC") cnt.rec++; if (r.ls) cnt.ls++; });
   const probs = rooms.filter((r) => r.cat == null || r.issues.some((i) => i[0] === "inconnue") || (r.issues.some((i) => ["doublon", "report_absent"].includes(i[0])) && !r.ack));
@@ -261,7 +302,9 @@ function vSimple() {
    ${shown.length ? `<div class="msg bad" style="margin:0 0 10px"><b>Il reste à faire :</b><ul>${shown.map((p) => `<li>${h(p.msg)}</li>`).join("")}</ul></div>` : ""}
    ${st.plan || st.validated_plan ? `<div class="msg info" style="margin:0 0 10px">Une répartition existe déjà pour cette journée. <button class="btn sm" data-act="go" data-v="result">Voir la répartition</button></div>` : ""}
    <button class="btn g big" data-act="simpleGen" ${ready ? "" : "disabled"} style="width:100%">${st.plan ? "REFAIRE LA RÉPARTITION" : "GÉNÉRER LA RÉPARTITION"}</button></div>`;
-  return `<h1>Répartition du jour</h1><p class="sub"><b>${h(frDate(S.date))}</b></p><p class="sub">Quatre étapes, puis la répartition se fait toute seule.</p>${s1}${s2}${s3}${s4}${s5}`;
+  const done = [nP > 0, rooms.length > 0 && !probs.length, true, true, !!(st.plan || st.validated_plan)];
+  const prog = `<div class="prog" aria-hidden="true">${["Équipe", "Fichier", "Mode", "PC", "Répartition"].map((l, i) => `<span class="${done[i] ? "ok" : ""}"><i>${done[i] ? "✓" : i + 1}</i>${l}</span>`).join("")}</div>`;
+  return `<h1>Répartition du jour</h1><p class="sub"><b>${h(frDate(S.date))}</b></p>${prog}<p class="sub">Quatre étapes, puis la répartition se fait toute seule.</p>${s1}<div class="simplegrid">${s2}<div>${s3}${s4}</div></div>${s5}`;
 }
 
 /* ------------------------------------------------------------------ 2. Équipe */
@@ -461,11 +504,14 @@ function vResult() {
   p.fdc_ids.forEach((f) => { const s = p.stats[f]; tot.rooms += s.rooms; tot.tw += s.twin; tot.db += s.dbl; tot.dep += s.dep; tot.rec += s.rec; tot.u += s.units; });
   const rows = p.fdc_ids.map((f) => statRow(st, String(f), names[f], p, p.stats[f].units > cap)).join("");
   const chip = (n, f) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"} ${p.locks[n] ? "lock" : ""}" ${isProp ? `data-act="roomMenu" data-n="${n}" data-f="${f}"` : ""}>${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`;
-  const lists = p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span></div>
-    <div class="ctl-row"><label class="small">Feuille <select class="mini" data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
+  const lists = '<div class="plist">' + p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span>${(p.opts.floor_pref || {})[f] ? `<span class="tag">étage prioritaire : ${p.opts.floor_pref[f]}</span>` : ""}<span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin</span></div>
+    <div class="ctl-row"><a class="btn sm" target="_blank" href="/api/pdf?id=${p.id}&fdc=${f}" title="Voir la feuille de cette personne">🖨 Aperçu de la feuille</a><label class="small">Feuille <select class="mini" data-change="fdclang" data-id="${f}" ${S.st.day.finished_at ? "disabled" : ""}><option value="fr" ${p.langs[f] !== "en" ? "selected" : ""}>Français</option><option value="en" ${p.langs[f] === "en" ? "selected" : ""}>English</option></select></label>
     <label class="small">Passe n° <input class="mini" type="text" value="${h(p.passe[f] || "")}" data-change="passe" data-f="${f}" ${isProp ? "" : "disabled"}></label></div>
-    <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => chip(n, f)).join("") || '<span class="muted">Aucune chambre</span>'}</div>
-    ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "tâches non précisées"}</p>` : ""}</div>`).join("");
+    <div class="load ${p.stats[f].units > cap ? "over" : ""}" title="Charge (unités)"><span class="lb"><i style="width:${Math.min(100, Math.round(p.stats[f].units / cap * 100))}%"></i></span><span class="ln">${p.stats[f].units}/${cap}</span></div>
+    ${p.assign_by_fdc[f].length ? [...new Set(p.assign_by_fdc[f].map(floorOf))].sort((a, b) => a - b).map((fl) => { const rs = p.assign_by_fdc[f].filter((n) => floorOf(n) === fl); return `<div class="flg"><div class="fl">Étage ${fl} · ${rs.length}</div><div class="chips">${rs.map((n) => chip(n, f)).join("")}</div></div>`; }).join("") : '<div class="chips" style="margin-top:8px"><span class="muted">Aucune chambre</span></div>'}
+    <details class="todo-box" ${(p.todo || {})[f] ? "open" : ""}><summary><b>✏️ Tâches à effectuer</b><span class="todo-n" data-todon="${f}">${((p.todo || {})[f] || "").split("\n").filter((l) => l.trim()).length}/8</span></summary><label class="small todo-l"><span class="muted">(imprimées dans le cadre de la feuille — laissez vide pour écrire à la main)</span><textarea class="todo" rows="3" data-change="todo" data-f="${f}" placeholder="Une tâche par ligne. Ex. : Couloir étage 2 à aspirer" ${S.st.day.finished_at ? "disabled" : ""}>${h((p.todo || {})[f] || "")}</textarea></label>
+    ${S.st.day.finished_at ? "" : `<div class="todo-q">${(S.st.settings.todo_sugg || []).map((t) => `<button class="qchip" data-act="todoAdd" data-f="${f}" data-t="${h(t)}">+ ${h(t)}</button>`).join("")}${p.fdc_ids.length > 1 ? `<button class="qchip all" data-act="todoAll" data-f="${f}">⧉ Copier chez tous</button>` : ""}</div>`}</details>
+    ${p.stats[f].pc ? `<p class="small" style="margin:8px 0 0"><b>PC :</b> ${p.pc_tasks.length ? h(p.pc_tasks.join(" · ")) : "à effectuer (aucune tâche précisée)"}</p>` : ""}</div>`).join("") + "</div>";
   const projTom = p.forecast.rooms != null ? `<div class="card"><b>Demain (estimation, non contraignante)</b><p style="margin:6px 0 0">${p.forecast.rooms} prévues + ${p.reported.length} reportée(s) = <b>${p.forecast.rooms + p.reported.length}</b> chambres pour ${p.forecast.fdc.length} FDC${p.forecast.fdc.length ? ` (≈ ${((p.forecast.rooms + p.reported.length) / p.forecast.fdc.length).toFixed(1)} chambres par personne)` : ""}.</p></div>` : (p.reported.length ? `<div class="card"><b>Demain :</b> ${p.reported.length} chambre(s) reportée(s) s'ajouteront au travail prévu.</div>` : "");
   return `<h1>Répartition ${isProp ? "· proposition" : "· validée"} <span class="tag ${isProp ? "warn" : "ok"}">version ${p.version}</span></h1>
   <p class="sub">${isProp ? "Examinez, puis déplacez des chambres si besoin (cadre « Déplacer des chambres » ci-dessous, ou clic sur un numéro) avant de valider. Rien n'est définitif avant la validation." : "Répartition validée le " + h(p.validated_at || "") + ". Elle est figée."}</p>
@@ -559,6 +605,8 @@ function vSettings() {
    <div class="opt" style="margin-top:12px"><div class="lab"><b>Twin / DBL aussi sur les étages 2 et 3</b><span>Désactivé par défaut : les étages 2 et 3 sont toujours DBL. Activez-le si la configuration change : ces étages deviennent modifiables (et à confirmer) comme le 1er. En le désactivant, ils repassent tous en DBL.</span></div><label><input type="checkbox" id="s_f23" ${s.floors23_edit ? "checked" : ""}> Activé</label></div>
    <p class="small muted">Poids des chambres : toutes les chambres valent 1 unité (DBL, Twin, HAN, DSCZ). PC = ${s.pc_units} unités (règle fixe).</p>
    <label>Tâches du PC (une par ligne)<br><textarea id="s_pc">${h(s.pc_tasks.join("\n"))}</textarea></label>
+   <label style="margin-top:12px">Suggestions pour « Tâches à effectuer » (une par ligne)<br><textarea id="s_ts" rows="5">${h((s.todo_sugg || []).join("\n"))}</textarea></label>
+   <p class="small muted" style="margin:4px 0 0">Elles apparaissent sous chaque zone « Tâches à effectuer » sous forme de boutons « + … » : un toucher ajoute la ligne sur la feuille. Exemple : « Changer les rideaux de la 210 ». 12 suggestions au maximum.</p>
    <div style="margin-top:10px"><button class="btn p" data-act="saveRules">Enregistrer les règles</button></div></div>`;
   else if (S.setTab === "backups") body = `<div class="card"><div class="opt"><div class="lab"><b>Sauvegarde automatique à l'ouverture</b><span>En plus de celle faite à chaque validation et à chaque « Terminer ».</span></div>${`<label><input type="checkbox" id="s_bs" ${s.backup_on_start ? "checked" : ""} data-change="bkopt"> Activée</label>`}</div>
    <div class="opt"><div class="lab"><b>Sauvegardes automatiques conservées</b><span>Les plus anciennes sont supprimées au-delà.</span></div><input type="number" id="s_kb" min="5" max="500" value="${s.keep_backups}" style="width:90px" data-change="bkopt"></div>
@@ -584,6 +632,8 @@ function vArchive() {
   if (!a) return `<h1>Archive</h1><div class="card"><p>Archive introuvable.</p><button class="btn" data-act="go" data-v="sheets">Retour</button></div>`;
   const p = a.plan, names = p ? p.fdc_names : {};
   const rows = p ? p.fdc_ids.map((f) => `<div class="card"><div class="row"><b>${h(names[f])}</b> <span class="tag">${p.stats[f].rooms} chambres${p.stats[f].pc ? " + PC" : ""}</span><span class="small muted">${p.stats[f].dep} DEP · ${p.stats[f].rec} REC · ${p.stats[f].twin} Twin${p.passe && p.passe[f] ? " · passe " + h(p.passe[f]) : ""}</span></div>
+    <div class="todo-box"><label class="small todo-l"><span class="todo-h"><b>Tâches à effectuer</b><span class="todo-n" data-todon="${f}">${((p.todo || {})[f] || "").split("\n").filter((l) => l.trim()).length}/8</span></span><span class="muted">(imprimées dans le cadre de la feuille — laissez vide pour écrire à la main)</span><textarea class="todo" rows="2" data-change="todo" data-f="${f}" placeholder="Une tâche par ligne. Ex. : Couloir étage 2 à aspirer" ${S.st.day.finished_at ? "disabled" : ""}>${h((p.todo || {})[f] || "")}</textarea></label>
+    ${S.st.day.finished_at ? "" : `<div class="todo-q">${["Aspirer le couloir", "Descendre le linge sale", "Vérifier le mini-bar", "Réapprovisionner le chariot"].map((t) => `<button class="qchip" data-act="todoAdd" data-f="${f}" data-t="${h(t)}">+ ${h(t)}</button>`).join("")}${p.fdc_ids.length > 1 ? `<button class="qchip all" data-act="todoAll" data-f="${f}">⧉ Copier chez tous</button>` : ""}</div>`}</div>
     <div class="chips" style="margin-top:8px">${p.assign_by_fdc[f].map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}">${n}${p.beds[n] === "TWIN" ? "<i>T</i>" : ""}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div></div>`).join("") : "";
   const exc = Object.keys(a.exclusions || {});
   return `<button class="btn back" data-act="go" data-v="sheets">← Retour aux archives</button>
@@ -671,8 +721,12 @@ const A = {
     if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
   },
   setMode(d) { try { localStorage.setItem("fdc-mode", d.m === "simple" ? "simple" : "adv"); } catch (e) { /* non mémorisé */ } applyMode(); S.helpFrom = null; go(d.m === "simple" ? "simple" : "home"); },
+  helpGo(d) { const e = document.getElementById("help" + d.i); if (!e) return; document.querySelectorAll("details.helpd").forEach((x) => (x.open = x === e)); e.scrollIntoView({ behavior: "smooth", block: "start" }); },
   help() { if (S.view !== "help") S.helpFrom = S.view; go("help"); },
   helpBack() { go(S.helpFrom && S.helpFrom !== "help" ? S.helpFrom : getMode() === "simple" ? "simple" : "home"); },
+  async fpset(d) { const fp = Object.assign({}, S.st.day.floor_pref || {}); const id = d.id, v = +d.v; if (v) fp[id] = v; else delete fp[id]; await run(() => api("POST", "/api/day/options", { date: S.date, floor_pref: fp })); await reload(); },
+  async todoAdd(d) { const ta = document.querySelector(`textarea[data-change=todo][data-f="${d.f}"]`); if (!ta) return; const n = ta.value.split("\n").filter((l) => l.trim()).length; if (n >= 8) { toast("8 lignes au maximum par feuille.", true); return; } ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + d.t; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.dispatchEvent(new Event("change", { bubbles: true })); },
+  async todoAll(d) { const src = document.querySelector(`textarea[data-change=todo][data-f="${d.f}"]`); if (!src) return; document.querySelectorAll("textarea[data-change=todo]").forEach((t) => { t.value = src.value; t.dispatchEvent(new Event("input", { bubbles: true })); }); src.dispatchEvent(new Event("change", { bubbles: true })); toast("Tâches copiées sur toutes les feuilles."); },
   async simpleStrict(d) { await run(() => api("POST", "/api/day/options", { date: S.date, strict: d.v === "1" })); await reload(); },
   async simplePc(d) {
     const on = d.v === "1", body = { date: S.date, pc_on: on };
@@ -719,7 +773,7 @@ const A = {
   async newVersion() { if (!confirm("Créer une nouvelle version modifiable ? La version validée actuelle reste conservée tant que la nouvelle n'est pas validée.")) return; if (await run(() => api("POST", "/api/plan/newversion", { date: S.date }))) await reload(); },
   async openDay(d) { S.date = d.d; $("#date").value = S.date; await reload(); go("result"); },
   async saveRules() {
-    const body = { cap: +$("#s_cap").value, margin_pct: +$("#s_mp").value, margin_min: +$("#s_mm").value, passe_mode: $("#s_pm").value, default_strict: $("#s_ds").value === "1", hotel: $("#s_h").value, pc_tasks: $("#s_pc").value.split("\n"), floors23_edit: $("#s_f23").checked };
+    const body = { cap: +$("#s_cap").value, margin_pct: +$("#s_mp").value, margin_min: +$("#s_mm").value, passe_mode: $("#s_pm").value, default_strict: $("#s_ds").value === "1", hotel: $("#s_h").value, pc_tasks: $("#s_pc").value.split("\n"), todo_sugg: $("#s_ts").value.split("\n"), floors23_edit: $("#s_f23").checked };
     if (S.st.settings.floors23_edit && !body.floors23_edit && !confirm("Désactiver cette option remet TOUTES les chambres des étages 2 et 3 en DBL. Continuer ?")) return;
     if (await run(() => api("POST", "/api/settings", body), "Règles enregistrées.")) await reload();
   },
@@ -801,6 +855,7 @@ const CH = {
   mvfrom(el) { S.mv.from = +el.value; S.mv.sel = new Set(); render(); },
   mvto(el) { S.mv.to = +el.value; render(); },
   mvsel(el) { const n = +el.dataset.n; el.checked ? S.mv.sel.add(n) : S.mv.sel.delete(n); render(); },
+  async todo(el) { const pl = S.st.plan || S.st.validated_plan; if (!pl) return; const todo = {}; document.querySelectorAll("[data-change=todo]").forEach((i) => (todo[i.dataset.f] = i.value)); const r = await run(() => api("POST", "/api/plan/todo", { id: pl.id, todo })); if (r) pl.todo = r.todo; },
   async fdclang(el) { await run(() => api("POST", "/api/fdc/lang", { id: +el.dataset.id, lang: el.value })); await reload(); },
   async fpref(el) { const fp = {}; document.querySelectorAll("select[data-change=fpref]").forEach((x) => { if (x.value) fp[x.dataset.id] = +x.value; }); await run(() => api("POST", "/api/day/options", { date: S.date, floor_pref: fp })); await reload(); },
   async planpc(el) { await run(() => api("POST", "/api/plan/pc", { id: S.st.plan.id, fdc: +el.value })); await reload(); },

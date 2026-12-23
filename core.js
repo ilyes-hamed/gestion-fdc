@@ -93,7 +93,7 @@
         }
         this.audit("init", "Base créée ; 1er étage initialisé d'après la photo du livre.");
       }
-      const defaults = { cap: "15", margin_pct: "10", margin_min: "2", pc_tasks: js(DEFAULT_PC_TASKS), passe_mode: "manual",
+      const defaults = { cap: "15", margin_pct: "10", margin_min: "2", pc_tasks: js(DEFAULT_PC_TASKS), todo_sugg: js(["Aspirer le couloir", "Descendre le linge sale", "Vérifier le mini-bar", "Réapprovisionner le chariot"]), passe_mode: "manual",
         hotel: "ibis Paris Gennevilliers", floors23_edit: "0", default_strict: "1", backup_on_start: "1", keep_backups: "40" };
       for (const k of Object.keys(defaults)) if (this.settings_t[k] === undefined) this.settings_t[k] = defaults[k];
       if (this.settings_t.pc_tasks_v2 === undefined) {          // une seule fois : ajoute les tâches usuelles du PC (parties communes) à la liste existante, sans rien retirer
@@ -106,7 +106,7 @@
     settings() {
       const s = this.settings_t;
       return { cap: parseInt(s.cap, 10), margin_pct: parseFloat(s.margin_pct), margin_min: parseInt(s.margin_min, 10),
-        pc_tasks: jp(s.pc_tasks), passe_mode: s.passe_mode, hotel: s.hotel, pc_units: E.PC_UNITS, version: E.VERSION,
+        pc_tasks: jp(s.pc_tasks), todo_sugg: jp(s.todo_sugg), passe_mode: s.passe_mode, hotel: s.hotel, pc_units: E.PC_UNITS, version: E.VERSION,
         default_strict: s.default_strict === "1", floors23_edit: s.floors23_edit === "1", backup_on_start: s.backup_on_start === "1", keep_backups: parseInt(s.keep_backups, 10),
         data_dir: "Mémoire de cet appareil (application installée)" };
     }
@@ -118,6 +118,7 @@
       }
       if ("margin_pct" in d) this._set("margin_pct", String(Math.max(0, Math.min(100, toFloat(d.margin_pct)))));
       if ("margin_min" in d) this._set("margin_min", String(Math.max(0, toInt(d.margin_min))));
+      if ("todo_sugg" in d) this._set("todo_sugg", js(d.todo_sugg.map((t) => String(t).trim().slice(0, 140)).filter((t) => t).slice(0, 12)));
       if ("pc_tasks" in d) this._set("pc_tasks", js(d.pc_tasks.map((t) => String(t).trim()).filter((t) => t)));
       if ("passe_mode" in d) {
         if (d.passe_mode !== "manual" && d.passe_mode !== "sequence") throw new UserError("Mode de numéro de passe invalide.");
@@ -560,7 +561,10 @@
     }
     _save_proposal(date, data, old) {
       const ver = Math.max(0, ...this.plan_t.filter((p) => p.date === date).map((p) => p.version)) + 1;
-      if (old && old.status === "proposal") old.status = "discarded";
+      if (old && old.status === "proposal") {
+        old.status = "discarded";
+        try { const od = jp(old.data); if (od.todo && !data.todo) { data.todo = {}; for (const k of Object.keys(od.todo)) if (data.fdc_ids.includes(toInt(k))) data.todo[k] = od.todo[k]; } } catch (e) { /* tâches non reprises */ }
+      }
       const row = { id: this.nid("plan"), date, version: ver, status: "proposal", created: now(), validated_at: null, data: js(data) };
       this.plan_t.push(row);
       this.audit("generate", `${date} v${ver}`); this.commit();
@@ -571,6 +575,7 @@
       const row = this._plan_row(pid), data = jp(row.data);
       data.id = row.id; data.version = row.version; data.status = row.status; data.validated_at = row.validated_at;
       data.stats = this._stats(data);
+      if (!data.todo) data.todo = {};
       const live = {}; for (const f of this.fdc_t) live[String(f.id)] = SL(f.lang);
       data.langs = Object.assign({}, live, data.lang || {});      // langue des feuilles : choix actuel de chaque FDC (figé à la fin de journée)
       if (row.status === "proposal") {
@@ -657,6 +662,20 @@
       const o = {};
       for (const k of Object.keys(passe)) if (data.fdc_ids.includes(toInt(k))) o[String(k)] = String(passe[k]).slice(0, 12);
       data.passe = o;
+      this._write_data(pid, data); return this.plan_view(pid);
+    }
+    plan_set_todo(pid, todo) {          // texte libre « tâches à effectuer » imprimé sur la feuille : purement indicatif, modifiable même après validation
+      const row = this._plan_row(pid);
+      if (row.status !== "proposal" && row.status !== "validated") throw new UserError("Cette version n'est plus d'actualité.");
+      const day = this._day_row(row.date);
+      if (day && day.finished_at) throw new UserError("Cette journée est terminée et archivée : les feuilles ne peuvent plus être modifiées.");
+      const data = jp(row.data), o = {};
+      for (const k of Object.keys(todo || {})) {
+        if (!data.fdc_ids.includes(toInt(k))) continue;
+        const lines = String(todo[k]).replace(/\r/g, "").split("\n").map((l) => l.trim().slice(0, 140)).filter((l) => l).slice(0, 8);
+        if (lines.length) o[String(k)] = lines.join("\n");
+      }
+      data.todo = o;
       this._write_data(pid, data); return this.plan_view(pid);
     }
     plan_rebalance(pid, keepManual, seed) {

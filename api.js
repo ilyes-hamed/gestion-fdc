@@ -121,6 +121,7 @@
         case "POST /api/plan/assign": return c.plan_assign_unassigned(I(need(b, "id")), need(b, "room"), need(b, "to"));
         case "POST /api/plan/report": return c.plan_set_report(I(need(b, "id")), need(b, "room"), !!need(b, "reported"));
         case "POST /api/plan/pc": return c.plan_set_pc(I(need(b, "id")), need(b, "fdc"));
+        case "POST /api/plan/todo": return c.plan_set_todo(I(need(b, "id")), need(b, "todo"));
         case "POST /api/plan/passe": return c.plan_set_passe(I(need(b, "id")), need(b, "passe"));
         case "POST /api/plan/rebalance": return c.plan_rebalance(I(need(b, "id")), b.keep_manual === undefined ? true : !!b.keep_manual, b.seed);
         case "POST /api/plan/validate": return c.plan_validate(I(need(b, "id")));
