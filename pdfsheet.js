@@ -259,8 +259,11 @@
         if (t) { let fs = 10.5; const maxW = cwid - 11 * mm; while (fs > 6 && c.width(t, fs, false) > maxW) fs -= 0.3; T(c, lx + 6.5 * mm, ly + 1.8 * mm, t, fs, false, hex("#16356b")); }
       }
       y -= bh; }
-    T(c, x0, M + 6.5 * mm - 4 * mm + 4 * mm, L.returned, 7, true, C.NAVY);
-    c.setStrokeColor(C.LINE); c.line(x0 + 66 * mm, M + 6.5 * mm, x1, M + 6.5 * mm);
+    { const minLine = 60 * mm, maxLab = (x1 - x0) - minLine - 2 * mm;
+      let fs = 7; while (fs > 5 && c.width(L.returned, fs, true) > maxLab) fs -= 0.2;
+      const lw = c.width(L.returned, fs, true), by = M + 6.5 * mm;
+      T(c, x0, by, L.returned, fs, true, C.NAVY);
+      c.setStrokeColor(C.LINE); c.setLineWidth(0.5); c.line(x0 + lw + 2.5 * mm, by, x1, by); }
     T(c, x0, M + 1 * mm, `${L.gen} ${generated} · Gestion FDC`, 6, false, C.LIGHT);
   }
 
