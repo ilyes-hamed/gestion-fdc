@@ -2,6 +2,9 @@
    n = numéro de mise à jour ; chaque texte existe en français, anglais, polonais et italien. */
 (function (root) {
   const N = [
+    { n: 15, d: "2026-12-24", t: ["Bonjour", "Hello", "Dzień dobry", "Buongiorno"], i: [
+      ["👋", "Bonjour ! Message de test : la mise à jour est bien arrivée.", "Hello! Test message: the update arrived correctly.", "Dzień dobry! Wiadomość testowa: aktualizacja dotarła poprawnie.", "Buongiorno! Messaggio di prova: l'aggiornamento è arrivato correttamente."],
+    ]},
     { n: 14, d: "2026-12-23", t: ["Pastille D rouge, tâches sur 2 colonnes, feuille plus propre", "Red D pill, tasks in 2 columns, cleaner sheet", "Czerwona plakietka D, zadania w 2 kolumnach, czystszy arkusz", "Pastiglia D rossa, compiti su 2 colonne, foglio più pulito"], i: [
       ["🔴", "La pastille D (départ) est maintenant rouge, R (recouche) reste verte.", "The D (departure) pill is now red, R (stayover) stays green.", "Plakietka D (wyjazd) jest teraz czerwona, R (zostaje) pozostaje zielona.", "La pastiglia D (partenza) è ora rossa, R (fermata) resta verde."],
       ["📝", "Feuille : le cadre « Tâches à effectuer » se coupe en 2 colonnes au-delà de 4 tâches saisies dans l'appli (12 maximum).", "Sheet: the “Tasks to do” box splits into 2 columns beyond 4 tasks typed in the app (12 maximum).", "Arkusz: ramka „Zadania do wykonania” dzieli się na 2 kolumny po 4 zadaniach wpisanych w aplikacji (maks. 12).", "Foglio: il riquadro «Compiti da svolgere» si divide in 2 colonne oltre 4 compiti scritti nell'app (massimo 12)."],
