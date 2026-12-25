@@ -259,6 +259,14 @@ function vHelp() {
   <div class="helplay">${jump}<div class="helpbody">
   ${HELP.map(([t, ps], i) => `<details class="card helpd ${i === 0 ? "steps" : ""}" id="help${i}" ${i === 0 ? "open" : ""}><summary><span class="hi" data-notr>${HELP_ICONS[i] || "•"}</span>${h(t)}</summary><div class="col" style="margin-top:10px">${ps.map((p) => Array.isArray(p) ? `<div class="chips helpchips" data-notr><span class="chip dep">108<i>T</i></span><span class="chip rec">116</span><span class="chip dep">214<i>LS</i></span><span class="chip rec">307</span></div>` : `<p class="${i >= 9 || (i !== 0 && /Exemple|Example|Przykład|Esempio/.test(p)) ? "ex" : ""}" style="margin:0">${h(p)}</p>`).join("")}${i === 4 ? mini : ""}</div></details>`).join("")}</div></div>`;
 }
+async function simpleAutoReport(pid) {
+  if (getMode() !== "simple" || !pid) return [];
+  const r = await api("POST", "/api/plan/autoreport", { id: pid });
+  return (r && r.auto_reported) || [];
+}
+function autoReportToast(moved, base) {
+  toast(moved.length ? `${moved.length} chambre(s) reportée(s) au lendemain automatiquement : ${moved.join(", ")}.` : base);
+}
 function vSimple() {
   const st = S.st, d = st.day, ed = st.editable, rd = st.readiness, rooms = st.day_rooms, ex = st.exclusions, cap = st.settings.cap;
   if (!ed) return `<h1>Répartition du jour</h1><div class="card"><div class="msg ok" style="margin:0 0 12px">${d.finished_at ? "✔ Journée terminée et archivée." : "Cette journée est déjà validée."}</div><div class="row"><button class="btn g big" data-act="go" data-v="result">Voir la répartition</button><button class="btn big" data-act="go" data-v="sheets">Feuilles</button></div></div>`;
@@ -298,7 +306,7 @@ function vSimple() {
     : `<div class="row" style="align-items:center;margin:0 0 10px"><span>✓ Twin / DBL du 1er étage : confirmés</span><button class="btn sm" data-act="go" data-v="beds">Voir / modifier</button></div>`;
   const exLine = `<div class="row" style="align-items:center;margin:0 0 10px"><span>${exl.length ? "Chambres exclues :" : "Chambres exclues : aucune"}</span>${exl.map((n) => `<span class="room ex mini">${n}</span>`).join("")}<button class="btn sm" data-act="go" data-v="excl">Voir / modifier</button></div>`;
   const s5 = `<div class="card"><div class="sh">${no(5, false)}<b>Vérification rapide</b></div>${bedLine}${exLine}${exPending()}
-   <p class="small muted" style="margin:0 0 10px">Reports au lendemain : aucun (tout est fait aujourd'hui). Pour choisir des reports, passez en mode Avancé.</p>
+   <p class="small muted" style="margin:0 0 10px">Reports au lendemain : automatiques. En mode Strict, les départs en trop (au-delà de la limite) sont reportés tout seuls ; en Flexible, rien n'est reporté. Pour choisir soi-même les reports, passez en mode Avancé.</p>
    ${shown.length ? `<div class="msg bad" style="margin:0 0 10px"><b>Il reste à faire :</b><ul>${shown.map((p) => `<li>${h(p.msg)}</li>`).join("")}</ul></div>` : ""}
    ${st.plan || st.validated_plan ? `<div class="msg info" style="margin:0 0 10px">Une répartition existe déjà pour cette journée. <button class="btn sm" data-act="go" data-v="result">Voir la répartition</button></div>` : ""}
    <button class="btn g big" data-act="simpleGen" ${ready ? "" : "disabled"} style="width:100%">${st.plan ? "REFAIRE LA RÉPARTITION" : "GÉNÉRER LA RÉPARTITION"}</button></div>`;
@@ -520,7 +528,7 @@ function vResult() {
   <div class="card"><table><thead><tr><th>FDC</th><th class="c">Chambres</th><th class="c">Twin</th><th class="c">DBL</th><th class="c">Départs</th><th class="c">Recouches</th><th class="c">PC</th><th class="c">Charge équiv.</th><th class="c">Étages</th></tr></thead><tbody>${rows}
    <tr style="background:var(--soft)"><td><b>Total</b></td><td class="c num"><b>${tot.rooms}</b></td><td class="c num hp">${tot.tw}</td><td class="c num hp">${tot.db}</td><td class="c num hp">${tot.dep}</td><td class="c num hp">${tot.rec}</td><td></td><td class="c num"><b>${tot.u}</b></td><td></td></tr></tbody></table>
    <p class="small muted" style="margin:8px 0 0">Une Twin = 1 chambre. Le PC compte ${S.st.settings.pc_units} unités de charge (jamais affiché comme des chambres sur la feuille). Limite : ${cap} unités (${p.opts.strict ? "strict" : "flexible"}).</p></div>
-  ${p.unassigned.length ? `<div class="msg bad"><b>Chambres non attribuées (${p.unassigned.length}) :</b> <div class="chips" style="margin-top:6px">${p.unassigned.map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}" ${isProp ? `data-act="unMenu" data-n="${n}"` : ""}>${n}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div><p class="small" style="margin:6px 0 0">Cliquez sur un numéro : reporter au lendemain, ou attribuer à quelqu'un.</p></div>` : ""}
+  ${p.unassigned.length ? `<div class="msg bad"><b>Chambres non attribuées (${p.unassigned.length}) :</b> <div class="chips" style="margin-top:6px">${p.unassigned.map((n) => `<span class="chip ${p.cats[n] === "DEP" ? "dep" : "rec"}" ${isProp ? `data-act="unMenu" data-n="${n}"` : ""}>${n}${p.ls[n] ? "<i>LS</i>" : ""}</span>`).join("")}</div><p class="small" style="margin:6px 0 0">${getMode() === "simple" ? "Ce sont des recouches (client présent) : elles ne peuvent pas être reportées. Repassez en « Flexible », ou touchez un numéro pour l'attribuer à quelqu'un." : "Cliquez sur un numéro : reporter au lendemain, ou attribuer à quelqu'un."}</p></div>` : ""}
   ${p.opts.pc_on && isProp ? `<div class="card row"><b>PC réalisé par :</b> <select data-change="planpc">${p.fdc_ids.map((f) => `<option value="${f}" ${p.pc_fdc === f ? "selected" : ""}>${h(names[f])}</option>`).join("")}</select><span class="small muted">Le recalcul des charges est immédiat.</span></div>` : ""}
   ${isProp ? mvPanel(p, names) : ""}
   <h2>Détail par femme de chambre</h2>${lists}
@@ -717,8 +725,8 @@ const A = {
       if (!confirm(msg)) return;
     }
     if (S.st.plan && !confirm("Une proposition est déjà en cours. La remplacer par une nouvelle génération ? (les déplacements manuels seront perdus)")) return;
-    const p = await run(() => api("POST", "/api/plan/generate", { date: S.date }));
-    if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
+    const p = await run(async () => { const g = await api("POST", "/api/plan/generate", { date: S.date }); g.auto_reported = await simpleAutoReport(g.id); return g; });
+    if (p) { await reload(); go("result"); autoReportToast(p.auto_reported, "Répartition générée : examinez-la avant de valider."); }
   },
   setMode(d) { try { localStorage.setItem("fdc-mode", d.m === "simple" ? "simple" : "adv"); } catch (e) { /* non mémorisé */ } applyMode(); S.helpFrom = null; go(d.m === "simple" ? "simple" : "home"); },
   helpGo(d) { const e = document.getElementById("help" + d.i); if (!e) return; document.querySelectorAll("details.helpd").forEach((x) => (x.open = x === e)); e.scrollIntoView({ behavior: "smooth", block: "start" }); },
@@ -735,8 +743,8 @@ const A = {
   },
   async simpleGen() {
     if (S.st.plan && !confirm("Une proposition est déjà en cours. La remplacer par une nouvelle ? (les déplacements manuels seront perdus)")) return;
-    const p = await run(async () => { await api("POST", "/api/day/options", { date: S.date, bed_checked: true, excl_checked: true }); return api("POST", "/api/plan/generate", { date: S.date }); });
-    if (p) { await reload(); go("result"); toast("Répartition générée : examinez-la avant de valider."); }
+    const p = await run(async () => { await api("POST", "/api/day/options", { date: S.date, bed_checked: true, excl_checked: true }); const g = await api("POST", "/api/plan/generate", { date: S.date }); g.auto_reported = await simpleAutoReport(g.id); return g; });
+    if (p) { await reload(); go("result"); autoReportToast(p.auto_reported, "Répartition générée : examinez-la avant de valider."); }
   },
   news() { openNews(); },
   newsClose() { closeNews(); },
@@ -766,8 +774,8 @@ const A = {
     const n = +d.n, p = S.st.plan;
     openMenu(el, `Chambre ${n} reportée`, [{ label: "↩ Rapatrier aujourd'hui (à attribuer)", fn: async () => { await run(() => api("POST", "/api/plan/report", { id: p.id, room: n, reported: false })); await reload(); } }]);
   },
-  async rebalance() { if (await run(() => api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: true }), "Répartition rééquilibrée.")) await reload(); },
-  async regen() { if (!confirm("Nouveau tirage : vos déplacements manuels seront perdus. Continuer ?")) return; if (await run(() => api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: false }), "Nouveau tirage effectué.")) await reload(); },
+  async rebalance() { const r = await run(async () => { await api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: true }); return { m: await simpleAutoReport(S.st.plan.id) }; }); if (r) { await reload(); autoReportToast(r.m, "Répartition rééquilibrée."); } },
+  async regen() { if (!confirm("Nouveau tirage : vos déplacements manuels seront perdus. Continuer ?")) return; const r = await run(async () => { await api("POST", "/api/plan/rebalance", { id: S.st.plan.id, keep_manual: false }); return { m: await simpleAutoReport(S.st.plan.id) }; }); if (r) { await reload(); autoReportToast(r.m, "Nouveau tirage effectué."); } },
   async discard() { if (!confirm("Abandonner cette proposition ? (elle reste archivée dans l'historique)")) return; if (await run(() => api("POST", "/api/plan/discard", { id: S.st.plan.id }))) { await reload(); go("prep"); } },
   async validate() { if (!confirm("Valider définitivement cette répartition ? Elle sera figée (vous pourrez toujours créer une nouvelle version).")) return; if (await run(() => api("POST", "/api/plan/validate", { id: S.st.plan.id }), "Répartition validée et sauvegardée.")) await reload(); },
   async newVersion() { if (!confirm("Créer une nouvelle version modifiable ? La version validée actuelle reste conservée tant que la nouvelle n'est pas validée.")) return; if (await run(() => api("POST", "/api/plan/newversion", { date: S.date }))) await reload(); },

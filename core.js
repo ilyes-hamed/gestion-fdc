@@ -629,6 +629,23 @@
       this.audit("plan_assign", `${data.date} ${room} -> ${toFdc}`);
       this._write_data(pid, data); return this.plan_view(pid);
     }
+    /* Mode Simple : les chambres que le mode strict ne peut pas attribuer sont reportées d'office
+       (départs et LS uniquement ; une recouche ne se reporte jamais et reste « non attribuée »). */
+    plan_auto_report(pid) {
+      const [row, data] = this._mutable_plan(pid);
+      const moved = (data.unassigned || []).filter((n) => data.cats[String(n)] === "DEP");
+      if (!moved.length) return Object.assign(this.plan_view(pid), { auto_reported: [] });
+      data.unassigned = data.unassigned.filter((n) => !moved.includes(n));
+      data.reported = [...new Set(data.reported.concat(moved))].sort((a, b) => a - b);
+      if (!data.unassigned.length && Array.isArray(data.gen_warnings)) {
+        const cap = (data.opts && data.opts.cap) || this.settings().cap;
+        data.gen_warnings = data.gen_warnings.map((w) => /^Mode strict : \d+ chambre/.test(w)
+          ? `Mode strict : ${moved.length} chambre(s) reportée(s) au lendemain automatiquement (limite de ${cap} unités par personne).` : w);
+      }
+      this.audit("plan_auto_report", `${data.date} ${pyList(moved)} reportées (mode Simple)`);
+      this._write_data(pid, data);
+      return Object.assign(this.plan_view(pid), { auto_reported: moved });
+    }
     plan_set_report(pid, room, reported) {
       const [row, data] = this._mutable_plan(pid);
       room = toInt(room); const key = String(room);

@@ -2,6 +2,10 @@
    n = numéro de mise à jour ; chaque texte existe en français, anglais, polonais et italien. */
 (function (root) {
   const N = [
+    { n: 16, d: "2026-12-25", t: ["Mode Simple : reports automatiques en Strict", "Simple mode: automatic carry-overs in Strict", "Tryb Prosty: automatyczne przeniesienia w trybie Ścisłym", "Modalità Semplice: rinvii automatici in Rigido"], i: [
+      ["⏭", "En mode Simple + Strict, les départs/LS en trop (au-delà de 15 unités) sont reportés tout seuls au lendemain : plus de blocage, on peut valider et générer les feuilles.", "In Simple + Strict mode, extra departures/LS (beyond 15 units) are carried over to tomorrow by themselves: no more blocking, you can validate and generate the sheets.", "W trybie Prostym + Ścisłym nadmiarowe wyjazdy/LS (ponad 15 jednostek) są same przenoszone na jutro: koniec blokady, można zatwierdzić i wygenerować arkusze.", "In modalità Semplice + Rigida le partenze/LS in eccesso (oltre 15 unità) vengono rinviate da sole a domani: niente più blocchi, si può convalidare e generare i fogli."],
+      ["ℹ️", "Les recouches ne se reportent jamais : si elles dépassent, l'appli propose de passer en Flexible.", "Stayovers are never carried over: if they exceed the limit, the app suggests switching to Flexible.", "Pokoje z pobytem nigdy się nie przenosi: jeśli przekraczają limit, aplikacja proponuje tryb Elastyczny.", "Le fermate non si rinviano mai: se superano il limite, l'app propone di passare a Flessibile."],
+    ]},
     { n: 15, d: "2026-12-24", t: ["Bonjour", "Hello", "Dzień dobry", "Buongiorno"], i: [
       ["👋", "Bonjour ! Message de test : la mise à jour est bien arrivée.", "Hello! Test message: the update arrived correctly.", "Dzień dobry! Wiadomość testowa: aktualizacja dotarła poprawnie.", "Buongiorno! Messaggio di prova: l'aggiornamento è arrivato correttamente."],
     ]},
