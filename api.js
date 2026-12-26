@@ -109,6 +109,7 @@
           await this.store.clearFiles();
           return r;
         }
+        case "POST /api/day/carry/done": return c.carry_done(need(b, "date"));
         case "POST /api/day/carry/apply": return c.apply_carry(need(b, "date"));
         case "POST /api/room/cat": c.room_set_cat(need(b, "date"), need(b, "number"), need(b, "cat")); return { ok: true };
         case "POST /api/room/add": c.room_add(need(b, "date"), need(b, "number"), need(b, "cat")); return { ok: true };

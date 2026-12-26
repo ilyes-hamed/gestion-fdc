@@ -381,8 +381,27 @@
     }
     room_remove(date, number) {
       this._editable(date); number = toInt(number);
+      const row = this._room(date, number);
+      const wasCarry = !!row && (row.source === "report" || (row.issues || []).some((i) => i[0] === "report" || i[0] === "report_absent"));
       this.day_room_t = this.day_room_t.filter((r) => !(r.date === date && r.number === number));
+      if (wasCarry) this._carry_mark_done(date, [number]);
       this.audit("room_remove", `${date} ${number}`); this.commit();
+    }
+    /* Chambre reportée d'hier déjà faite (ex. notée au stylo sur le papier) : le report est soldé, plus rien à faire. */
+    _carry_mark_done(date, numbers) {
+      const set = new Set(numbers), done = [];
+      for (const c of this.carry_t) if (c.void === 0 && c.consumed_by === null && c.from_date < date && set.has(c.number)) { c.consumed_by = date; c.done = true; done.push(c.number); }
+      if (done.length) this.audit("carry_done", `${date} ${pyList(done)} déjà faites`);
+      return done;
+    }
+    carry_done(date) {
+      this.ensure_day(date); this._editable(date);
+      const have = new Set(this.day_rooms(date).filter((r) => r.source !== "report").map((r) => r.number));
+      const nums = this.carry_in(date).map((c) => c.number).filter((n) => !have.has(n));
+      const done = this._carry_mark_done(date, nums);
+      this.day_room_t = this.day_room_t.filter((r) => !(r.date === date && r.source === "report" && done.includes(r.number)));
+      this.commit();
+      return { done };
     }
     room_ack(date, number) {
       this._editable(date); number = toInt(number);
@@ -433,7 +452,7 @@
       if (rooms.length && !day.excl_checked) probs.push({ code: "excl_check", msg: "Cochez « Chambres exclues vérifiées » dans l'écran de préparation." });
       for (const c of this.carry_in(date)) {
         const n = c.number;
-        if (rooms.length && !rooms.some((r) => r.number === n) && excl[n] === undefined) probs.push({ code: "report_missing", msg: `Chambre ${n} reportée d'hier absente de la liste du jour.` });
+        if (rooms.length && !rooms.some((r) => r.number === n) && excl[n] === undefined) probs.push({ code: "report_missing", msg: `Chambre ${n} reportée d'hier absente de la liste du jour : ajoutez-la, ou indiquez qu'elle est déjà faite.` });
       }
       return probs;
     }
